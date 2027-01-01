@@ -25,8 +25,8 @@ async function photos(r, size) {
   for (const [T, l] of [[A, a], [B, b]]) l.forEach((t, k) => { T.texture.generateMipmaps = k === l.length - 1; m.uniforms.t.value = t; fsRender(r, m, T, k); t.dispose(); }); m.dispose(); r.setRenderTarget(null); return { uPA: { value: A.texture }, uPB: { value: B.texture } };
 }
 export async function loadReal(r, size) {
-  const [ph, people, sedan, props, body, head, hair, pa, pb] = await Promise.all([photos(r, size), bin('people'), bin('sedan'), bin('props'), img('people_body.jpg', 1), img('people_head.jpg', 1), img('people_hair.webp', 1), img('props_a.jpg', 1), img('props_b.jpg')]);
-  return { ph, people, sedan, props, body, head, hair, pa, pb };
+  const [dba, dbb, dha, dhb, dhair, driver, ph, people, sedan, props, body, head, hair, pa, pb] = await Promise.all([img('driver_bodya.jpg', 1), img('driver_bodyb.jpg'), img('driver_heada.jpg', 1), img('driver_headb.jpg'), img('driver_hair.webp', 1), bin('driver'), photos(r, size), bin('people'), bin('sedan'), bin('props'), img('people_body.jpg', 1), img('people_head.jpg', 1), img('people_hair.webp', 1), img('props_a.jpg', 1), img('props_b.jpg')]);
+  return { dba, dbb, dha, dhb, dhair, driver, ph, people, sedan, props, body, head, hair, pa, pb };
 }
 
 /** street litter and fittings: trash bags, cartons, hydrants, window air conditioners */

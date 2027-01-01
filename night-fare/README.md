@@ -16,7 +16,7 @@ Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 ö
 | --- | --- |
 | W A S D / Pfeile | Gas, Bremse, Lenken (Automatik, im Stand rückwärts mit S) |
 | Leertaste | Handbremse |
-| C | Kamera |
+| C | Kamera: innen, außen, außen weiter weg |
 | N | Radiosender |
 | H | Hupe |
 | T | Zurück auf die Straße |
@@ -33,7 +33,8 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 | `js/game.js`, `js/nav.js`, `js/ui.js` | Taxischicht, Navigation, Menüs und HUD |
 | `js/marquee.js` | Neonschrift auf dem Startbildschirm |
 | `js/real.js` | Fotografierte Oberflächen, Ladeninnenräume, Personen und Straßenobjekte laden |
-| `js/physics.js` | Fahrphysik auf Rapier |
+| `js/physics.js` | Fahrphysik auf Rapier: Federung, Reifen, Pfützen, Bremsen |
+| `js/driver.js` | Fahrer mit Skelett, Hände am Lenkrad |
 | `js/cab.js`, `js/vehicles.js` | Taxi, Verkehrsfahrzeuge |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |
 | `js/layout.js`, `js/city.js`, `js/citymat.js`, `js/textures.js` | Straßennetz, Stadt, Materialien |
@@ -43,6 +44,6 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 ## Lizenzen
 
 - three.js (MIT), Rapier (Apache 2.0).
-- `assets/real`: Oberflächen, Ladenpanoramen und Straßenobjekte von Poly Haven (CC0); Fußgänger aus Microsoft Rocketbox (MIT, © Microsoft Corporation), für das Spiel verkleinert und umgerechnet.
+- `assets/real`: Oberflächen, Ladenpanoramen und Straßenobjekte von Poly Haven (CC0); Fahrer und Fußgänger aus Microsoft Rocketbox (MIT, © Microsoft Corporation), für das Spiel verkleinert und umgerechnet.
 - Barlow Condensed und Overpass (SIL Open Font License 1.1).
 - Die Radiomusik ist für dieses Spiel geschrieben und wird im Browser erzeugt. Alle gezeigten Marken sind erfunden.

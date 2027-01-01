@@ -31,7 +31,7 @@ void main(){ vec4 a=textureLod(tA,uv,0.); O=vec4(0.); if(a.w<.012)return; float 
   for(int i=0;i<NS;i++){ pt=t; t+=st*(i==0?j+.2:1.); st*=GR; vec3 q=p+r*t; if(q.z>-.1)break; vec2 s=(q.xy*uPj.xy/-q.z)*.5+.5; if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)break;
     float dz=vz(s)-q.z; if(dz>0.&&dz<st*1.15+.35){ float lo=pt,hi=t; for(int k=0;k<5;k++){ float m=(lo+hi)*.5; vec3 qq=p+r*m; vec2 ss=(qq.xy*uPj.xy/-qq.z)*.5+.5; if(vz(ss)-qq.z>0.)hi=m; else lo=m; hq=ss; } t=hi; break; } }
   if(hq.x<0.)return; vec2 e=smoothstep(vec2(0.),vec2(.12,.08),hq)*smoothstep(vec2(0.),vec2(.12,.04),1.-hq); float c=e.x*e.y*smoothstep(190.,70.,t);
-  vec3 rw=mat3(uCamW)*r; vec3 fb=textureLod(uCube,rw,sqrt(a.z)*6.5).rgb; vec3 h=min(textureLod(tC,hq,0.).rgb,vec3(14.));
+  vec3 rw=mat3(uCamW)*r; vec3 fb=textureLod(uCube,rw,sqrt(a.z)*6.5).rgb; vec3 h=min(textureLod(tC,hq,0.).rgb,vec3(7.));
   O=vec4((h-fb)*c,c); }`;
 const VOL = COMMON + /* glsl */`#include <packing>
 uniform sampler2D tS0,tS1; uniform mat4 uM0,uM1; uniform vec3 uSunDir,uSunCol; uniform float uDen; uniform highp sampler2D uLights,uGrid; uniform vec2 uGridO; uniform float uLoc;
@@ -44,7 +44,7 @@ void main(){ float z=vz(uv); vec3 ro=uCamW[3].xyz, p=vp(uv,z); float L=min(lengt
 const COMP = COMMON + /* glsl */`uniform sampler2D tAO,tR,tV; uniform float uAO,uR,uV;
 void main(){ vec3 c=min(textureLod(tC,uv,0.).rgb,vec3(60.)); if(any(isnan(c)))c=vec3(0.); vec4 a=textureLod(tA,uv,0.); float z=vz(uv);
   if(uAO>0.){ vec4 o=textureLod(tAO,uv,0.); float l=dot(c,vec3(.33)); float k=mix(o.a,1.,clamp(l*.16,0.,.75)); k=mix(1.,k,smoothstep(400.,180.,-z)); c=c*mix(1.,k,uAO)+o.rgb*.20*smoothstep(200.,60.,-z); }
-  if(uR>0.&&a.w>.01){ vec3 r=vec3(0.); float w=0.; float ja=ign(gl_FragCoord.xy); for(int i=0;i<22;i++){ float fi=(float(i)+.5)/22.,an=(float(i)+ja)*2.39996; vec2 q=uv+vec2(cos(an),sin(an)*2.3)*sqrt(fi)*uPx*(1.+a.z*7.); vec3 s=textureLod(tR,q,0.).rgb; float k=step(.01,textureLod(tA,q,0.).w)/((1.+abs(vz(q)-z))*(1.+.35*max(s.r,max(s.g,s.b)))); r+=s*k; w+=k; } c+=max(r/max(w,1e-3),-c)*a.w; }
+  if(uR>0.&&a.w>.01){ vec3 r=vec3(0.); float w=0.; float ja=ign(gl_FragCoord.xy); for(int i=0;i<22;i++){ float fi=(float(i)+.5)/22.,an=(float(i)+ja)*2.39996; vec2 q=uv+vec2(cos(an),sin(an)*2.3)*sqrt(fi)*uPx*(2.1+a.z*7.); vec3 s=textureLod(tR,q,0.).rgb; float k=step(.01,textureLod(tA,q,0.).w)/((1.+abs(vz(q)-z))*(1.+.35*max(0.,max(s.r,max(s.g,s.b))))); r+=s*k; w+=k; } c+=max(r/max(w,1e-3),-c)*a.w; }
   if(uV>0.){ vec3 v=vec3(0.); for(int i=0;i<4;i++)v+=textureLod(tV,uv+(vec2(i&1,i>>1)*2.-1.)*uPx*2.2,0.).rgb; c+=v*.25; }
   O=vec4(max(c,0.),1.); if(any(isnan(O))||any(isinf(O)))O=vec4(0.,0.,0.,1.); }`;
 const MB = COMMON + /* glsl */`uniform mat4 uPrev,uCar; uniform float uS;

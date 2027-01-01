@@ -83,6 +83,15 @@ export function ground(x, z, y = 0) {
 }
 
 /* ---- signals: 50 s cycle, offsets form a green wave. Mirrored in the shader (city.js). ---- */
+/* standing water: the noise of the road shader, so that the wheels find the puddles that can be seen */
+const fr = x => x - Math.floor(x), h2 = (a, b) => { let x = fr(a * .1031), y = fr(b * .1031), z = x; const d = x * (y + 33.33) + y * (z + 33.33) + z * (x + 33.33); x += d; y += d; z += d; return fr((x + y) * z); };
+const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = h2(i, j), b = h2(i + 1, j), c = h2(i, j + 1), d = h2(i + 1, j + 1); return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v; };
+const fbm = (x, y) => { let a = .5, s = 0; for (let i = 0; i < 5; i++) { s += a * vn(x, y); const q = 1.6 * x - 1.2 * y; y = 1.2 * x + 1.6 * y; x = q; a *= .5; } return s; };
+const sst = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+export function puddle(x, z, wet, kind) {
+  if (wet < .3 || kind === 'walk' || kind === 'water' || kind === 'steel') return 0; const a = ave(nearAve(x)), t = street(nearStreet(z)), da = a.hw - Math.abs(x - a.x), ds = t.hw - Math.abs(z - t.z), gut = da > 0 && ds > 0 ? 0 : sst(1.5, .2, Math.max(da, ds));
+  return sst(.545, .60, fbm(x * .16 + 4, z * .16 + 4) * .78 + fbm(x * .9, z * .9) * .22 + gut * .13 + (kind === 'cobble' ? .03 : 0) - (1 - wet) * .25);
+}
 export const CYCLE = 50;
 export function signal(t, s, ax) { // ax: true for the avenue direction. returns 0 green, 1 yellow, 2 red
   const p = mod(t + mod(s, 16) * 3.1, CYCLE); if (ax) return p < 25 ? 0 : p < 28 ? 1 : 2; return p < 29.5 ? 2 : p < 45.5 ? 0 : p < 48.5 ? 1 : 2;
