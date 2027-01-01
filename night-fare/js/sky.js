@@ -18,11 +18,6 @@ const KEYS = [
 // cov coverage, den density, base/top of the low clouds in metres, mid altocumulus, cir cirrus, haze aerosol, occ how much of the sun is hidden
 export const WEATHER = {
   rain: { n: 'Rainy Night', time: 23.2, cov: .74, den: 1, base: 620, top: 2500, mid: .2, cir: 0, haze: 2.4, occ: 1, rain: 1, wet: 1, storm: .30, bolts: 0 },
-  night: { n: 'Clear Night', time: 23.2, cov: .36, den: .8, base: 1100, top: 2400, mid: .3, cir: .5, haze: 1.3, occ: .2, rain: 0, wet: .6, storm: 0, bolts: 0 },
-  clear: { n: 'Clear Day', time: 15.1, cov: .50, den: 1, base: 1250, top: 3000, mid: .12, cir: .55, haze: .7, occ: .06, rain: 0, wet: 0, storm: 0, bolts: 0 },
-  overcast: { n: 'Overcast', time: 13.4, cov: .95, den: .8, base: 800, top: 2100, mid: .8, cir: 0, haze: 3, occ: .93, rain: 0, wet: .3, storm: 0, bolts: 0 },
-  sunset: { n: 'Sunset', time: 18.52, cov: .46, den: .9, base: 1500, top: 3300, mid: .60, cir: .85, haze: 1.15, occ: .12, rain: 0, wet: .4, storm: 0, bolts: 0 },
-  storm: { n: 'Thunderstorm', time: 17.2, cov: .93, den: 1.5, base: 560, top: 5200, mid: .5, cir: 0, haze: 3, occ: .96, rain: 1, wet: 1, storm: 1, bolts: 1 },
 };
 export const env = { time: 23.2, flow: 0, exposure: 1, elev: 0, lightning: 0, weather: 'rain', ...WEATHER.rain }, to = { ...WEATHER.rain };
 const EASE = ['cov', 'den', 'base', 'top', 'mid', 'cir', 'haze', 'occ', 'rain', 'storm'];
@@ -73,8 +68,6 @@ export class Sky {
     const p = WEATHER[w] || WEATHER.rain; env.weather = w; Object.assign(to, p); if (!instant) { this.shift = 1; this.from = env.time; let d = to.time - env.time; if (d < -12) d += 24; if (d > 12) d -= 24; this.span = d; return; } this.shift = 0;
     Object.assign(env, p); env.lightning = 0; this.lk = -9; this.at.fresh = true; this.envAge = 1e9; this.key = -99;
   }
-  /** the next mood, reached in a few seconds of time lapse; returns its name */
-  next() { const k = Object.keys(WEATHER), w = k[(k.indexOf(env.weather) + 1) % k.length]; this.setWeather(w); return WEATHER[w].n; }
   /** colours that only change with the sun or the haze */
   relight(sd, e) {
     const hz = env.haze, D = (x, y, z) => new THREE.Vector3(x, y, z).normalize(), f = Math.hypot(sd.x, sd.z) || 1, sx = sd.x / f, sz = sd.z / f, c = v => C(...v), H = this.hue;

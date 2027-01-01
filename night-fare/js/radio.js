@@ -2,7 +2,6 @@
 // with recorded instruments by tools/radio/render.py; plus the player's own files.
 export const STATIONS = [{ n: 'Boogie Down', f: '98.1' }, { n: 'Block Party', f: '103.5' }, { n: 'Night Shift', f: '89.9' }, { n: 'Blue Hour', f: '88.3' }, { n: 'Stoop Soul', f: '101.1' }, { n: 'Mirror Ball', f: '106.3' }];
 /** the station that goes with each weather */
-export const MOOD = { rain: 3, night: 3, clear: 0, overcast: 4, sunset: 5, storm: 2 };
 // station, file, title, seconds
 const DIR = './assets/radio/', SONGS = [
   [0, 'concourse', 'Concourse', 130.8],
@@ -30,7 +29,6 @@ export class Radio {
   tune(i) { const L = this.list; this.i = ((i % L.length) + L.length) % L.length; this.label = L[this.i].n; this.freq = L[this.i].f; this.stop(); if (this.c && !this.off()) { this.static_(); if (this.i < STATIONS.length) this.begin(); else this.playOwn(); } else this.sub = ''; return L[this.i]; }
   next() { return this.tune(this.i + 1); }
   /** new weather: over to the station that goes with it; a switched-off radio and the player's own music stay as they are */
-  fit(w) { if (w === this.mood || !this.c) return; this.mood = w; if (this.i < STATIONS.length && this.i !== MOOD[w]) this.tune(MOOD[w]); }
   static_() { const a = this.audio, c = this.c, s = c.createBufferSource(), g = c.createGain(), b = this.f('bandpass', 1400, .6); s.buffer = a.noise; s.connect(b); b.connect(g); g.connect(this.in); g.gain.setValueAtTime(.35, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .45); s.start(0, Math.random()); s.stop(c.currentTime + .5); }
   stop() { this.tok = (this.tok || 0) + 1; for (const s of this.q || []) try { s.stop(); } catch { /* not started */ } this.q = []; this.el?.pause(); }
   playOwn() { if (!this.own.length) return; const t = this.own[this.oi % this.own.length]; this.el.src = t.u; this.el.play().catch(() => {}); this.sub = t.n; }

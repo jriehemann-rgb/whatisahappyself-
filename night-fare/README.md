@@ -17,8 +17,7 @@ Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 ö
 | W A S D / Pfeile | Gas, Bremse, Lenken (Automatik, im Stand rückwärts mit S) |
 | Leertaste | Handbremse |
 | C | Kamera: innen, außen, außen weiter weg |
-| V | Wetter wechseln: Regennacht, klare Nacht, klarer Tag, bedeckt, Sonnenuntergang, Gewitter |
-| N | Radiosender (beim Wetterwechsel stellt sich der passende von selbst ein) |
+| N | Radiosender (zu Beginn läuft Jazz, danach der zuletzt gewählte) |
 | H | Hupe |
 | T | Zurück auf die Straße |
 | R | Neustart |
@@ -39,11 +38,10 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 | `js/ruts.js` | Reifenspuren im Wasserfilm |
 | `js/cab.js`, `js/cabin.js`, `js/vehicles.js` | Taxi, Dachaufbau des Taxis in einer Fläche, Verkehrsfahrzeuge |
 | `js/lod.js` | Vereinfachte Formen und Stückzahlen je nach Blick: Windschutzscheibe, Spiegel, Lackspiegelung, Schatten |
-| `js/life.js` | Tauben, Flugzeug am Nachthimmel |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |
 | `js/layout.js`, `js/city.js`, `js/citymat.js`, `js/textures.js` | Straßennetz, Stadt, Materialien |
 | `js/gfx.js`, `js/post.js`, `js/fx.js` | Licht, Nachbearbeitung, Partikel |
-| `js/sky.js`, `js/atmos.js` | Wetter und Tageszeit; Atmosphäre und Wolken |
+| `js/sky.js`, `js/atmos.js` | Regennacht: Atmosphäre und Wolken |
 | `js/detail.js` | Fassadenrelief, Dachaufbauten, ferne Skyline |
 | `js/audio.js`, `js/radio.js` | Motor, Umgebung, sechs Radiosender: Hip-Hop, Block Party, Late Night, Jazz, Soul, Disco |
 

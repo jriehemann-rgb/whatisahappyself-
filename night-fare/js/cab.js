@@ -33,7 +33,8 @@ const hw = z => W - .012 * ss(-1.2, -2.3, z) - .03 * ss(1.4, 2.4, z) - endR(z, .
 const sh = z => lerp(lerp(.945, 1.005, ss(-2.4, -.9, z)), .955, ss(1.65, 2.45, z)) - endR(z, .075);
 const yb = z => { let y = .285; for (const a of AX) { const d = Math.abs(z - a); if (d < RA) y = Math.max(y, RW + Math.sqrt(RA * RA - d * d) * .97); } return y; };
 const sideX = (z, y) => { const w = hw(z), s = sh(z), r = .085; let x = w - .045 * Math.pow(cl((.55 - y) / .27), 2) + .010 * Math.exp(-(((y - .72) / .05) ** 2)); if (y > s - r) x -= r * (1 - Math.sqrt(Math.max(0, 1 - ((y - s + r) / r) ** 2))); return x; };
-const hoodY = (x, z) => { const a = Math.abs(x), b = sh(z), c = ss(.66, .52, a) * lerp(.055, .070, ss(-2.3, -.9, z)) * (1 - ss(.10, 0, z - ZF)); return b + c - .018 * Math.exp(-(((a - .665) / .035) ** 2)) + .028 * (1 - Math.min(1, (a / .5) ** 2)) * (1 - ss(.12, 0, z - ZF)) + .014 * Math.exp(-((a / .05) ** 2)) * (1 - ss(.12, 0, z - ZF)); };
+const hoodY = (x, z) => { const a = Math.abs(x), b = sh(z), nose = 1 - ss(.12, 0, z - ZF), c = ss(.66, .52, a) * lerp(.055, .070, ss(-2.3, -.9, z)) * (1 - ss(.10, 0, z - ZF)), q = ss(-1.50, -.90, z);
+  return b + lerp(c - .018 * Math.exp(-(((a - .665) / .035) ** 2)) + .028 * (1 - Math.min(1, (a / .5) ** 2)) * nose + .014 * Math.exp(-((a / .05) ** 2)) * nose, .036 * (1 - Math.min(1, (a / .84) ** 2)) ** 1.5, q); }; // the raised centre sinks into one even cowl before it meets the windscreen
 const trunkY = (x, z) => sh(z) + .070 * (1 - Math.abs(x / .87) ** 3) * (1 - ss(.16, 0, ZR - z)) * lerp(1, .6, ss(1.8, 2.5, z));
 const zsOf = (a, b) => { const o = []; for (let z = a; z < b; z += .07) o.push(z); o.push(b); for (const q of AX) for (let k = 0; k <= 24; k++) o.push(q - RA * Math.cos(k / 24 * Math.PI)); for (const q of AX) o.push(q - RA - .001, q + RA + .001); for (let k = 0; k <= 7; k++) { o.push(ZF + .11 * (1 - Math.cos(k / 7 * 1.5708)), ZR - .11 * (1 - Math.cos(k / 7 * 1.5708))); } return o.filter(z => z >= a && z <= b).sort((x, y) => x - y).filter((z, i, A) => !i || z - A[i - 1] > 5e-4); };
 const SILL = 1.03; // window sill
@@ -60,7 +61,7 @@ export class CabModel {
       // bumpers' over-riders
       for (const z of [ZF - .135, ZR + .115]) Ch.rbox(s * .36, .475, z, .07, .24, .075, .03); for (const z of [ZF - .02, ZR + .02]) Rb.rbox(s * .5, .44, z, .08, .05, .22, .01);
       // door cards, seat belts side, pillars inside
-      In.grid([-.72, -.60, -.2, .44, 1.0, 1.5].map(z => [[s * .80, .30, z], [s * .795, .62, z], [s * .775, .80, z], [s * .785, z < -.7 ? .93 : .96, z], [s * .812, z < -.7 ? .97 : SILL, z]]), !F); Vi.rbox(s * .765, .80, -.02, .05, .06, .50, .022); Vi.rbox(s * .785, .62, -.02, .03, .26, .78, .012); Ch.tube([[s * .775, .70, -.42], [s * .745, .70, -.42], [s * .735, .66, -.44]], .008, 6, .008, true); Ch.lathe([s * .775, .88, .26], [-s, 0, 0], [[0, .018], [.02, .012], [.03, .02], [.045, 0]], 10); Vr.rbox(s * .765, .80, 1.0, .05, .06, .40, .022);
+      In.grid([-1.12, -.72, -.60, -.2, .44, 1.0, 1.5].map(z => [[s * .80, .30, z], [s * .795, .62, z], [s * .775, .80, z], [s * .785, z < -1 ? .84 : z < -.7 ? .93 : .96, z], [s * .812, z < -1 ? .86 : z < -.7 ? .97 : SILL, z]]), !F); Vi.rbox(s * .765, .80, -.02, .05, .06, .50, .022); Vi.rbox(s * .785, .62, -.02, .03, .26, .78, .012); Ch.tube([[s * .775, .70, -.42], [s * .745, .70, -.42], [s * .735, .66, -.44]], .008, 6, .008, true); Ch.lathe([s * .775, .88, .26], [-s, 0, 0], [[0, .018], [.02, .012], [.03, .02], [.045, 0]], 10); Vr.rbox(s * .765, .80, 1.0, .05, .06, .40, .022);
       // door mirror: foot on the shoulder of the door, arm up to the shell
       { const z = -.50, y = .985, x = sideX(z, y); Ch.rbox(s * (x - .004), y + .004, z, .052, .016, .078, .007, 0, 0, s * -.72); Ch.tube([[s * (x - .006), y, z], [s * (x + .018), y + .034, z - .004], [s * .958, 1.052, z - .014], [s * .966, 1.082, z - .022]], .0095, 10); } }
     // front and rear faces
@@ -77,7 +78,7 @@ export class CabModel {
     // glass with rubber + chrome surround
     cabin({ sh, sideX, hoodY, trunkY }, { paint: P, chrome: Ch, rubber: Rb, windscreen: Ws, glass: Gl, liner: Hl });
     // parcel shelf, floor, cabin tub
-    Hl.rbox(0, 1.005, 1.56, 1.52, .03, .42, .012); Ir.rbox(0, .27, .35, 1.66, .05, 2.5, .01); Ir.rbox(0, .36, .1, .26, .13, 2.0, .05); Ir.rbox(0, .62, -.80, 1.62, .78, .04, .01); Ir.rbox(0, .55, 1.64, 1.62, .9, .04, .01); Ir.rbox(0, .20, 0, 1.3, .12, 4.5, .03);
+    Hl.rbox(0, 1.005, 1.56, 1.52, .03, .42, .012); Ir.rbox(0, .27, .35, 1.66, .05, 2.5, .01); Ir.rbox(0, .36, .1, .26, .13, 2.0, .05); Ir.rbox(0, .60, -.80, 1.60, .72, .04, .01); Ir.rbox(0, .55, 1.64, 1.62, .9, .04, .01); Ir.rbox(0, .20, 0, 1.3, .12, 4.5, .03);
     // benches with pleats
     Vi.rbox(0, .37, .10, 1.54, .20, .58, .07); Vi.rbox(0, .775, .405, 1.54, .72, .17, .075, .16); Vr.rbox(0, .375, 1.08, 1.50, .20, .56, .07); Vr.rbox(0, .775, 1.365, 1.50, .73, .17, .075, .20);
     // dashboard: painted steel, padded top, glovebox, radio, heater levers, meter bracket

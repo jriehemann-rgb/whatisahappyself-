@@ -12,12 +12,11 @@ import { Peds } from './peds.js';
 import { FX } from './fx.js';
 import { Ruts } from './ruts.js';
 import { Audio } from './audio.js';
-import { Radio, STATIONS, MOOD } from './radio.js';
+import { Radio, STATIONS } from './radio.js';
 import { Game } from './game.js';
 import { Marquee } from './marquee.js';
 import { loadReal, Dress } from './real.js';
 import { UI } from './ui.js';
-import { Life } from './life.js';
 import { PRESETS, S, save, detect } from './settings.js';
 import { ave, street, CYCLE, mod, ground, nearStreet, nearAve } from './layout.js';
 import { where, instruction } from './nav.js';
@@ -26,7 +25,7 @@ const $ = q => document.querySelector(q), clamp = (x, a, b) => x < a ? a : x > b
 const load = (k, t) => { $('#load').style.setProperty('--p', k * 100 + '%'); if (t != null) $('#load p').textContent = t; };
 const fail = t => { $('#load').classList.remove('off'); $('#load p').textContent = t; };
 
-let r, marquee, scene, sky, city, post, cam, phys, pl, car, traf, peds, fx, life, ruts, props, dress, game, ui, q, qName, cubeRT, cubeCam, dummy, cubeFace = 0, tex, sunC = new THREE.Color();
+let r, marquee, scene, sky, city, post, cam, phys, pl, car, traf, peds, fx, ruts, props, dress, game, ui, q, qName, cubeRT, cubeCam, dummy, cubeFace = 0, tex, sunC = new THREE.Color();
 const audio = new Audio(), radio = new Radio(); audio.radio = radio; let sig = 0, eco = 0; let state = 'boot', time = 20, last = 0, fps = 60, lowT = 0, hiT = 0, autoQ = null, camMode = 0, shake = 0, tunnel = 0, menuT = 0, frames = 0, shift = null, look = { x: 0, y: 0, t: 9 }, expA = 1;
 const TITLE = [0, 7, 20 * 84 + 24, 1]; // where the cab waits on the title screen
 const cs = { yaw: 0, p: V(), q: new THREE.Quaternion(), ax: 0, ay: 0, fov: 72 };
@@ -38,7 +37,7 @@ addEventListener('keydown', e => { if (state !== 'drive') return; if (GAME.has(e
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (state === 'drive' && !window.__test) pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'drive') pause(); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && state === 'drive') pause(); }); addEventListener('beforeunload', e => { if (state === 'drive' && !window.__test) e.preventDefault(); }); addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('pointermove', e => { if (state === 'drive' && e.buttons & 1) { look.x = clamp(look.x - e.movementX * .004, -2.6, 2.6); look.y = clamp(look.y - e.movementY * .003, -.5, .5); look.t = 0; } });
-function act(c) { if (c === 'Escape') return pause(); if (game.state === 'done') return; if (c === 'KeyC') { camMode = (camMode + 1) % 3; cs.snap = 1; } else if (c === 'KeyR') restart(); else if (c === 'KeyT') recover(); else if (c === 'KeyN') tune(radio.i + 1); else if (c === 'KeyV') { const n = sky.next(); radio.fit(env.weather); ui.toast(n, radio.off() ? '' : radio.label); } }
+function act(c) { if (c === 'Escape') return pause(); if (game.state === 'done') return; if (c === 'KeyC') { camMode = (camMode + 1) % 3; cs.snap = 1; } else if (c === 'KeyR') restart(); else if (c === 'KeyT') recover(); else if (c === 'KeyN') tune(radio.i + 1); }
 function pads() { const g = [...(navigator.getGamepads?.() || [])].find(x => x && x.mapping === 'standard'); pad.on = !!g; if (!g) return; const b = i => g.buttons[i]?.value || 0, dz = x => Math.abs(x) < .1 ? 0 : (x - Math.sign(x) * .1) / .9; pad.thr = b(7); pad.brk = b(6); pad.st = -dz(g.axes[0]); pad.st = Math.sign(pad.st) * Math.abs(pad.st) ** 1.4; pad.hand = b(0) > .5; pad.horn = b(10) > .5; const rx = dz(g.axes[2] || 0); if (rx) { look.x = -rx * 2.4; look.t = .6; } for (const [i, k] of [[3, 'KeyC'], [9, 'Escape'], [15, 'KeyN'], [12, 'KeyV']]) { const d = b(i) > .5; if (d && !pad.prev[i] && state === 'drive') act(k); pad.prev[i] = d; } }
 /** gamepads shake with hard hits and sliding tyres */
 function rumble(a, ms) { const g = pad.on && [...navigator.getGamepads()].find(x => x && x.mapping === 'standard'); g?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a * .7 })?.catch?.(() => {}); }
@@ -46,18 +45,18 @@ function input(dt) { const I = pl.in, k = c => keys.has(c); let st = (k('KeyA') 
 function recover() { const w = where(pl.pos.x, pl.pos.z), h = w.ax ? pl.fwd.x : pl.fwd.z, R = w.ax ? street(w.i) : ave(w.i), d = R.two ? (h >= 0 ? 1 : -1) : R.dir, a = game.lane(w.ax, w.i, w.p, d); pl.place(a.x, a.z, a.yaw, pl.pos.y < -1 ? ground(a.x, a.z, pl.pos.y).h : undefined); cs.snap = 1; }
 
 /* ---------- flow ---------- */
-function tune(i) { const s = radio.tune(i); S.station = radio.off() ? -1 : Math.min(radio.i, STATIONS.length - 1); save(); ui.toast(s.n, radio.off() ? '' : s.f); }
+function tune(i) { const s = radio.tune(i); S.tuned = radio.off() ? -1 : Math.min(radio.i, STATIONS.length - 1); save(); ui.toast(s.n, radio.off() ? '' : s.f); }
 function pause() { if (state !== 'drive') return; if (game.state === 'done') return; state = 'pause'; keys.clear(); audio.pause(true); ui.pause(); }
 function resume() { state = 'drive'; last = 0; ui.close(); audio.pause(false); full(); }
 const full = () => { if (window.__test || document.fullscreenElement) return; document.documentElement.requestFullscreen?.().then(() => navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyR', 'KeyT', 'KeyH', 'KeyC', 'KeyN', 'KeyV', 'Escape'])).catch(() => {}); };
 const fade = async on => { $('#fade').classList.toggle('on', on); await new Promise(f => setTimeout(f, on ? 310 : 40)); };
 async function travel(x, z) { let n = 0, t = performance.now(); for (const _ of city.loadSteps(x, z)) { n++; if (performance.now() - t > 24) { await frame(); t = performance.now(); } } city.sync(x, z); traf.reset(); peds.reset(); fx.clearSkids(); ruts.clear(); void n; }
-function rainyNight(w = 'rain') { env.flow = 3; sky.setWeather(w, true); }
-async function start(k) { shift = k; audio.start(S.volume); if (!radio.c) { radio.attach(audio); radio.mood = S.sky; if (radio.own.length) radio.tune(STATIONS.length); else radio.tune(S.station < 0 ? radio.list.length - 1 : MOOD[S.sky] ?? 0); } else radio.fit(S.sky); full(); state = 'busy'; await fade(true); ui.close(); rainyNight(S.sky); marquee.hide(); assist(); const a = game.prepare(k); pl.frozen = false; pl.place(a.x, a.z, a.yaw); await travel(a.x, a.z); sky.key = -99; cs.snap = 1; camMode = camMode > 2 ? 0 : camMode; pl.odo = 0; car.repair(); expA = 1; state = 'drive'; last = 0; ui.hud(true); game.begin(); audio.pause(false); await frame(); await fade(false); }
+function rainyNight() { env.flow = 3; sky.setWeather('rain', true); }
+async function start(k) { shift = k; audio.start(S.volume); if (!radio.c) { radio.attach(audio); if (radio.own.length) radio.tune(STATIONS.length); else radio.tune(S.tuned < 0 ? radio.list.length - 1 : S.tuned); } full(); state = 'busy'; await fade(true); ui.close(); rainyNight(); marquee.hide(); assist(); const a = game.prepare(k); pl.frozen = false; pl.place(a.x, a.z, a.yaw); await travel(a.x, a.z); sky.key = -99; cs.snap = 1; camMode = camMode > 2 ? 0 : camMode; pl.odo = 0; car.repair(); expA = 1; state = 'drive'; last = 0; ui.hud(true); game.begin(); audio.pause(false); await frame(); await fade(false); }
 async function restart() { if (!shift || state === 'busy') return; await start(shift); }
 async function menu(first) { state = 'busy'; if (!first) await fade(true); ui.hud(false); game.clear(); audio.pause(true); const a = game.lane(...TITLE); pl.place(a.x, a.z, a.yaw); pl.frozen = true; rainyNight(); car.roof(1); marquee.show(a.x, a.z, a.yaw); assist(); if (!first) await travel(a.x, a.z); state = 'menu'; menuT = 0; last = 0; document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); ui.main(); if (!first) marquee.t = 0; await fade(false); }
 function setQ(n) { qName = n; eco = 0; q = { ...PRESETS[n] }; post.scale = q.scale; post.setQuality(q); sky.setQuality(q, n); city.setQuality(q); U.uMaxL.value = q.maxL; U.uInterior.value = q.interior; traf.level = q.traffic; peds.level = q.peds; fx.rainK = n === 'low' ? .4 : n === 'medium' ? .7 : 1; cubeRT?.dispose(); cubeRT = null; if (q.cube) { cubeRT = new THREE.WebGLCubeRenderTarget(q.cube, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cubeCam = new THREE.CubeCamera(.6, 900, cubeRT); cubeFace = -6; } if (r.domElement.width && Math.abs(r.domElement.width - Math.round(innerWidth * ratio())) > 1) size(); }
-function apply(k) { if (k === 'quality') { autoQ = null; setQ(S.quality === 'auto' ? detect(r.getContext()) : S.quality); } if (k === 'volume') audio.set(state === 'drive' ? S.volume : 0), audio.vol = S.volume; if (k === 'dynres' && !S.dynres && (eco || post.scale !== q.scale)) setQ(qName); if (k === 'sky' && shift) { sky.setWeather(S.sky); radio.fit(S.sky); } assist(); }
+function apply(k) { if (k === 'quality') { autoQ = null; setQ(S.quality === 'auto' ? detect(r.getContext()) : S.quality); } if (k === 'volume') audio.set(state === 'drive' ? S.volume : 0), audio.vol = S.volume; if (k === 'dynres' && !S.dynres && (eco || post.scale !== q.scale)) setQ(qName); assist(); }
 function assist() { pl.assist = S.assist; traf.density = marquee.g.visible ? 0 : S.traffic; } // nothing drives through the title
 
 /* ---------- camera ---------- */
@@ -76,7 +75,7 @@ function camera(dt) {
 function tick(dt) {
   time += dt; U.uTime.value = time % 3600; U.uSig.value = mod(time, CYCLE); input(dt); pl.wet = env.wet; phys.step(dt);
   const a = phys.acc / STEP; ip.lerpVectors(pl.ppos, pl.pos, a); iq.slerpQuaternions(pl.pquat, pl.quat, a); const g = ground(ip.x, ip.z, ip.y), cov = g.tunnel; tunnel += ((cov ? 1 : 0) - tunnel) * Math.min(1, dt * 2.5);
-  traf.night = U.uNight.value; traf.rain = env.rain; traf.update(dt, time); peds.rain = env.rain; peds.busy = state === 'drive' && game.fare?.ph === 'ride'; peds.update(dt, pl, time); life.update(dt, pl, U.uNight.value < .3, env.rain < .15, U.uNight.value, time); props.update(); dress.update(ip.x, ip.z);
+  traf.night = U.uNight.value; traf.rain = env.rain; traf.update(dt, time); peds.rain = env.rain; peds.busy = state === 'drive' && game.fare?.ph === 'ride'; peds.update(dt, pl, time); props.update(); dress.update(ip.x, ip.z);
   { const n = state === 'drive' && game.state === 'run' && game.fare && game.R ? instruction(game.R, ip, pl.fwd) : null; sig = n && Math.abs(n.t) === 1 && n.d < 48 ? n.t : 0; }
   const ne = { cockpit: camMode === 0, wet: env.wet, rain: env.rain, covered: cov, tunnel, horn: state === 'drive' && (keys.has('KeyH') || pad.horn), near: traf.near, x: ip.x, z: ip.z, rx: pl.right.x, rz: pl.right.z, night: U.uNight.value, wipe: car.wipeDir, wiping: env.rain > .05 && state === 'drive', blink: !!sig && state === 'drive' && time % .74 < .37 };
   for (const e of pl.events) audio.event(e); pl.events.length = 0;
@@ -114,9 +113,9 @@ async function boot() {
   for (const f of ['500 20px', '600 20px', '700 20px']) await document.fonts.load(f + ' "Barlow Condensed"'); await document.fonts.load('700 20px Overpass'); load(.08, 'Facades'); await frame(); await frame();
   const real = await loadReal(r, q.tex); tex = TX.bakeGPU(r, q.tex, real.ph); load(.2, 'Signs'); await frame(); tex.shop = TX.shopAtlas(); await frame(); const names = []; for (let i = 0; i < 20; i++) names.push(ave(i).n); for (let n = -22; n <= 150; n++) names.push(street(42 - n).n); tex.label = TX.streetAtlas([...new Set(names)]); tex.ads = TX.adAtlas(); tex.leaf = TX.leafTexture(); load(.3, 'Physics'); await frame();
   phys = await new Physics().init(); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .1, 3000); cam.layers.enable(1); cam.layers.enable(2); dummy = new THREE.WebGLCubeRenderTarget(4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); for (let i = 0; i < 6; i++) { r.setRenderTarget(dummy, i); r.clear(); } r.setRenderTarget(null); U.uCube.value = dummy.texture;
-  pl = new Player(phys); sky = new Sky(r, scene, q); city = new City(scene, tex, q, phys); post = new Post(r); load(.36, 'Cab'); car = await new CabModel().load(real); scene.add(car.root); traf = new Traffic(scene, phys, pl, real, car); peds = new Peds(scene, real); fx = new FX(scene); life = new Life(scene); ruts = new Ruts(r, qName === 'low' ? 1024 : 2048); marquee = new Marquee(scene); props = new PropView(scene, city); dress = new Dress(scene, city, real, patch); ui = new UI({ audio, radio, tune, start, resume, restart, menu: () => menu(), apply, ended: () => state === 'drive' && game.state === 'done' }); game = new Game({ scene, player: pl, traf, radio, peds, audio, ui, car });
+  pl = new Player(phys); sky = new Sky(r, scene, q); city = new City(scene, tex, q, phys); post = new Post(r); load(.36, 'Cab'); car = await new CabModel().load(real); scene.add(car.root); traf = new Traffic(scene, phys, pl, real, car); peds = new Peds(scene, real); fx = new FX(scene); ruts = new Ruts(r, qName === 'low' ? 1024 : 2048); marquee = new Marquee(scene); props = new PropView(scene, city); dress = new Dress(scene, city, real, patch); ui = new UI({ audio, radio, tune, start, resume, restart, menu: () => menu(), apply, ended: () => state === 'drive' && game.state === 'done' }); game = new Game({ scene, player: pl, traf, radio, peds, audio, ui, car });
   setQ(qName); assist(); size(); addEventListener('resize', size); const a = game.lane(...TITLE); load(.58, 'Manhattan'); await frame(); let n = 0, t = performance.now(); for (const _ of city.loadSteps(a.x, a.z)) { n++; if (performance.now() - t > 30) { load(.58 + .34 * Math.min(1, n / 420)); await frame(); t = performance.now(); } void _; } city.sync(a.x, a.z); load(.95, 'Lights'); await frame();
   await menu(true); tick(1 / 60); draw(1 / 60); tick(1 / 60); draw(1 / 60); load(1, ''); requestAnimationFrame(loop); $('#load').classList.add('off'); window.__ready = 1;
 }
-if (window.__test) window.__g = { get s() { return { state, game, pl, car, traf, peds, fx, city, cam, post, sky, env, q, qName, phys, r, scene, ui, cs, audio, ip, radio, cab: car, marquee, life }; }, keys, tick, draw, start, act, setQ, cam: m => { camMode = m; cs.snap = 1; }, look, stop: () => { state = 'busy'; }, set state(v) { state = v; }, size, recover };
+if (window.__test) window.__g = { get s() { return { state, game, pl, car, traf, peds, fx, city, cam, post, sky, env, q, qName, phys, r, scene, ui, cs, audio, ip, radio, cab: car, marquee }; }, keys, tick, draw, start, act, setQ, cam: m => { camMode = m; cs.snap = 1; }, look, stop: () => { state = 'busy'; }, set state(v) { state = v; }, size, recover };
 boot().catch(e => { console.error(e); fail('Something went wrong at start-up: ' + e.message); }); void nearStreet; void nearAve;

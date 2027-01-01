@@ -7,7 +7,7 @@ export const PRESETS = {
   // only by hand: twice the pixels, longer reflections, farther detail; never chosen automatically
   cinema: { msaa: 4, shadow: 4096, ao: 24, gi: 1, ssr: 1, ssrSteps: 64, vol: 32, mb: 16, dof: 32, ca: 1, cube: 1024, cubeEvery: 1, near: 330, far: 2200, tex: 1024, maxL: 8, traffic: 1.2, peds: 1.3, interior: 1, mirror: 768, scale: 1, px: 2 },
 };
-const DEF = { quality: 'auto', assist: 2, units: 'kmh', volume: .8, radio: .8, station: 0, sky: 'rain', traffic: 1, mb: 1, dof: true, shake: 1, fov: 72, dynres: true, fps: false, times: {} };
+const DEF = { quality: 'auto', assist: 2, units: 'kmh', volume: .8, radio: .8, tuned: 3, traffic: 1, mb: 1, dof: true, shake: 1, fov: 72, dynres: true, fps: false, times: {} };
 export const S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem('night-fare') || localStorage.getItem('steam-chrome') || '{}')); } catch { /* private mode */ }
 export const save = () => { try { localStorage.setItem('night-fare', JSON.stringify(S)); } catch { /* private mode */ } };
