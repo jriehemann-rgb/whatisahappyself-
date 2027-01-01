@@ -1,6 +1,6 @@
 // Boot, main loop, input, cameras.
 import * as THREE from 'three';
-import { U, LightGrid } from './gfx.js';
+import { U, LightGrid, patch } from './gfx.js';
 import { Sky, env } from './sky.js';
 import { Post } from './post.js';
 import * as TX from './textures.js';
@@ -14,6 +14,7 @@ import { Audio } from './audio.js';
 import { Radio } from './radio.js';
 import { Game } from './game.js';
 import { Marquee } from './marquee.js';
+import { loadReal, Dress } from './real.js';
 import { UI } from './ui.js';
 import { PRESETS, S, save, detect } from './settings.js';
 import { ave, street, CYCLE, mod, ground, nearStreet, nearAve } from './layout.js';
@@ -23,7 +24,7 @@ const $ = q => document.querySelector(q), clamp = (x, a, b) => x < a ? a : x > b
 const load = (k, t) => { $('#load').style.setProperty('--p', k * 100 + '%'); if (t != null) $('#load p').textContent = t; };
 const fail = t => { $('#load').classList.remove('off'); $('#load p').textContent = t; };
 
-let r, marquee, scene, sky, city, post, cam, phys, pl, car, traf, peds, fx, props, game, ui, q, qName, cubeRT, cubeCam, dummy, cubeFace = 0, tex, sunC = new THREE.Color();
+let r, marquee, scene, sky, city, post, cam, phys, pl, car, traf, peds, fx, props, dress, game, ui, q, qName, cubeRT, cubeCam, dummy, cubeFace = 0, tex, sunC = new THREE.Color();
 const audio = new Audio(), radio = new Radio(); let state = 'boot', time = 20, last = 0, fps = 60, lowT = 0, hiT = 0, autoQ = null, camMode = 0, shake = 0, tunnel = 0, menuT = 0, frames = 0, shift = null, look = { x: 0, y: 0, t: 9 }, expA = 1;
 const TITLE = [0, 7, 20 * 84 + 24, 1]; // where the cab waits on the title screen
 const cs = { yaw: 0, p: V(), q: new THREE.Quaternion(), ax: 0, ay: 0, fov: 72 };
@@ -71,7 +72,7 @@ function camera(dt) {
 function tick(dt) {
   time += dt; U.uTime.value = time % 3600; U.uSig.value = mod(time, CYCLE); input(dt); pl.wet = env.wet; phys.step(dt);
   const a = phys.acc / STEP; ip.lerpVectors(pl.ppos, pl.pos, a); iq.slerpQuaternions(pl.pquat, pl.quat, a); const g = ground(ip.x, ip.z, ip.y), cov = g.tunnel; tunnel += ((cov ? 1 : 0) - tunnel) * Math.min(1, dt * 2.5);
-  traf.night = U.uNight.value; traf.rain = env.rain; traf.update(dt, time); peds.rain = env.rain; peds.update(dt, pl, time); props.update();
+  traf.night = U.uNight.value; traf.rain = env.rain; traf.update(dt, time); peds.rain = env.rain; peds.update(dt, pl, time); props.update(); dress.update(ip.x, ip.z);
   const ne = { cockpit: camMode !== 1, wet: env.wet, rain: env.rain, covered: cov, tunnel, horn: state === 'drive' && (keys.has('KeyH') || pad.horn), near: traf.near, x: ip.x, z: ip.z, rx: pl.right.x, rz: pl.right.z };
   for (const e of pl.events) audio.event(e); pl.events.length = 0;
   for (const e of traf.events) { const dx = e[1] - ip.x, dz = e[2] - ip.z, d = Math.hypot(dx, dz) + 1, pan = clamp((dx * pl.right.x + dz * pl.right.z) / d, -1, 1); if (e[0] === 'horn') audio.carHorn(pan, clamp(7 / d, 0, 1) * .7, /truck|bus/.test(e[3])); if (e[0] === 'hit' && state === 'drive') { const t = performance.now(); game.hit(e[3], e[4]); if (t - (tick.h || 0) > 110 && e[3] > 3500) { tick.h = t; audio.hit(e[3], e[4]); shake = Math.min(2, shake + e[3] / 60000); if (e[4] !== 'prop') fx.sparks(ip.x + pl.vel.x * .03 + pl.fwd.x * 1.6, ip.y + .5, ip.z + pl.vel.z * .03 + pl.fwd.z * 1.6, Math.min(40, e[3] / 2500 | 0), pl.vel.x, pl.vel.z); } } } traf.events.length = 0; peds.screams.length = 0;
@@ -99,9 +100,9 @@ async function boot() {
   if (!r.getContext().getExtension('EXT_color_buffer_float')) return fail('Diese Grafikkarte wird leider nicht unterstützt.'); r.getContext().getExtension('OES_texture_float_linear');
   qName = S.quality === 'auto' || !PRESETS[S.quality] ? detect(r.getContext()) : S.quality; if (window.__test) qName = window.__test.q || qName; q = { ...PRESETS[qName] };
   for (const f of ['500 20px', '600 20px', '700 20px']) await document.fonts.load(f + ' "Barlow Condensed"'); await document.fonts.load('700 20px Overpass'); load(.08, 'Fassaden'); await frame(); await frame();
-  tex = TX.bakeGPU(r, q.tex); load(.2, 'Schilder'); await frame(); tex.shop = TX.shopAtlas(); await frame(); const names = []; for (let i = 0; i < 20; i++) names.push(ave(i).n); for (let n = -22; n <= 150; n++) names.push(street(42 - n).n); tex.label = TX.streetAtlas([...new Set(names)]); tex.ads = TX.adAtlas(); tex.leaf = TX.leafTexture(); load(.3, 'Physik'); await frame();
+  const real = await loadReal(r, q.tex); tex = TX.bakeGPU(r, q.tex, real.ph); load(.2, 'Schilder'); await frame(); tex.shop = TX.shopAtlas(); await frame(); const names = []; for (let i = 0; i < 20; i++) names.push(ave(i).n); for (let n = -22; n <= 150; n++) names.push(street(42 - n).n); tex.label = TX.streetAtlas([...new Set(names)]); tex.ads = TX.adAtlas(); tex.leaf = TX.leafTexture(); load(.3, 'Physik'); await frame();
   phys = await new Physics().init(); scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .1, 3000); cam.layers.enable(1); cam.layers.enable(2); dummy = new THREE.WebGLCubeRenderTarget(4, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); for (let i = 0; i < 6; i++) { r.setRenderTarget(dummy, i); r.clear(); } r.setRenderTarget(null); U.uCube.value = dummy.texture;
-  pl = new Player(phys); sky = new Sky(r, scene, q); city = new City(scene, tex, q, phys); post = new Post(r); load(.36, 'Auto'); car = await new CabModel().load(); scene.add(car.root); traf = new Traffic(scene, phys, pl); peds = new Peds(scene); fx = new FX(scene); marquee = new Marquee(scene); props = new PropView(scene, city); ui = new UI({ audio, radio, tune, start, resume, restart, menu: () => menu(), apply, ended: () => state === 'drive' && game.state === 'done' }); game = new Game({ scene, player: pl, traffic: traf, peds, audio, ui, car });
+  pl = new Player(phys); sky = new Sky(r, scene, q); city = new City(scene, tex, q, phys); post = new Post(r); load(.36, 'Auto'); car = await new CabModel().load(real.ph); scene.add(car.root); traf = new Traffic(scene, phys, pl, real, car); peds = new Peds(scene, real); fx = new FX(scene); marquee = new Marquee(scene); props = new PropView(scene, city); dress = new Dress(scene, city, real, patch); ui = new UI({ audio, radio, tune, start, resume, restart, menu: () => menu(), apply, ended: () => state === 'drive' && game.state === 'done' }); game = new Game({ scene, player: pl, traffic: traf, peds, audio, ui, car });
   setQ(qName); assist(); size(); addEventListener('resize', size); const a = game.lane(...TITLE); load(.58, 'Manhattan'); await frame(); let n = 0, t = performance.now(); for (const _ of city.loadSteps(a.x, a.z)) { n++; if (performance.now() - t > 30) { load(.58 + .34 * Math.min(1, n / 420)); await frame(); t = performance.now(); } void _; } city.sync(a.x, a.z); load(.95, 'Licht'); await frame();
   await menu(true); tick(1 / 60); draw(1 / 60); tick(1 / 60); draw(1 / 60); load(1, ''); requestAnimationFrame(loop); $('#load').classList.add('off'); window.__ready = 1;
 }

@@ -32,6 +32,7 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 | `js/main.js` | Start, Ablauf, Eingabe, Kamera, Hauptschleife |
 | `js/game.js`, `js/nav.js`, `js/ui.js` | Taxischicht, Navigation, Menüs und HUD |
 | `js/marquee.js` | Neonschrift auf dem Startbildschirm |
+| `js/real.js` | Fotografierte Oberflächen, Ladeninnenräume, Personen und Straßenobjekte laden |
 | `js/physics.js` | Fahrphysik auf Rapier |
 | `js/cab.js`, `js/vehicles.js` | Taxi, Verkehrsfahrzeuge |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |
@@ -42,5 +43,6 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 ## Lizenzen
 
 - three.js (MIT), Rapier (Apache 2.0).
+- `assets/real`: Oberflächen, Ladenpanoramen und Straßenobjekte von Poly Haven (CC0); Fußgänger aus Microsoft Rocketbox (MIT, © Microsoft Corporation), für das Spiel verkleinert und umgerechnet.
 - Barlow Condensed und Overpass (SIL Open Font License 1.1).
 - Die Radiomusik ist für dieses Spiel geschrieben und wird im Browser erzeugt. Alle gezeigten Marken sind erfunden.

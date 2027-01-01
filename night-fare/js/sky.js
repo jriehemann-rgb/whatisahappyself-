@@ -92,7 +92,7 @@ export class Sky {
     for (const l of [this.near, this.far]) { l.color.copy(sc); l.intensity = Math.max(1e-4, int); }
     U.uFogCol.value.copy(su.uHor.value).multiplyScalar(.82).add(C(.012, .009, .008).multiplyScalar(night)); U.uFogSun.value.copy(U.uFogCol.value).add(sc.clone().multiplyScalar(int * .055 * (1 - c)));
     U.uFogD.value = lerp(.00042, .00125, c) + env.rain * .0011 + night * .0002;
-    U.uBounce.value.copy(sc).multiplyScalar(int * .016).add(C(.0035, .0031, .0036).multiplyScalar(night));
+    U.uBounce.value.copy(sc).multiplyScalar(int * .016).add(C(.026, .0205, .0185).multiplyScalar(night));
     U.uCanyon.value = lerp(.80, .62, night);
     // shadow cascades follow the player, snapped to texels; the far one refreshes every few frames
     this.frame++;

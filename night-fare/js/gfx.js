@@ -126,23 +126,29 @@ export function patch(m, o = {}) {
     }
     if (o.post) f = f.replace('#include <opaque_fragment>', o.post + '\n#include <opaque_fragment>');
     const aux = (m.transparent || !std) ? 'gAux=vec4(0.);' : `gAux=vec4(normal.xy*.5+.5,roughnessFactor,${o.refl || '0.'});`;
-    f = f.replace('#include <fog_fragment>', `${o.nofog ? '' : 'gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vWPos);'}\n${aux}`);
+    // keep specular spikes finite: one infinite texel would spread through bloom and indirect light
+    f = f.replace('#include <fog_fragment>', `if(any(isnan(gl_FragColor.rgb)))gl_FragColor.rgb=vec3(0.); gl_FragColor.rgb=clamp(gl_FragColor.rgb,0.,${o.refl ? '9.' : '40.'}); ${o.nofog ? '' : 'gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vWPos);'}\n${aux}`);
     s.vertexShader = v; s.fragmentShader = f;
     if (o.onShader) o.onShader(s);
   };
   m.customProgramCacheKey = () => id;
   return m;
 }
+patch.U = U;
+/** standing rain beads on paint: perturbs the view-space normal and the clear coat */
+export const BEADS = 'vec3 beads(vec2 p){ vec3 r=vec3(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?46.:88.),c=floor(q); vec3 h=h23(c+float(k)*19.); vec2 d=fract(q)-.5-(h.xy-.5)*.5; float R=.12+.26*h.z,l=length(d); if(h.x+h.y>.75&&l<R)r=vec3(d/R,smoothstep(R,R*.7,l)); } return r; }';
+export const beadN = (o, n) => `{ float bw=min(1.,uWet*1.2)*smoothstep(9.,3.,length(vWPos-cameraPosition)); if(bw>.01){ vec3 bn=beads(abs(${n}.y)>.6?${o}.xz:abs(${n}.x)>.6?${o}.zy:${o}.xy); vec3 dv=vec3(bn.xy*bn.z*bw*.55,0.); normal=normalize(normal+dv); nonPerturbedNormal=normalize(nonPerturbedNormal+dv); } }`;
 
 /* ---------- clustered lights ---------- */
 const counts = new Uint8Array(GRID_N * GRID_N);
 let n = 0;
+const weights = new Float32Array(GRID_N * GRID_N * 8);
 export const LightGrid = {
   begin(cx, cz) {
     n = 0; counts.fill(0); gridData.fill(-1);
     U.uGridO.value.set((Math.floor(cx / GRID_S) - GRID_N / 2) * GRID_S, (Math.floor(cz / GRID_S) - GRID_N / 2) * GRID_S);
   },
-  /** Add a point light, or a spot when cosOuter > -1. Earlier additions win when a cell is full. */
+  /** Add a point light, or a spot when cosOuter > -1. Each cell keeps its eight strongest lights, brightest first. */
   add(x, y, z, radius, r, g, b, dx = 0, dy = -1, dz = 0, cosOuter = -2, cosInner = -2) {
     if (n >= MAX_LIGHTS) return;
     const ox = U.uGridO.value.x, oz = U.uGridO.value.y;
@@ -151,12 +157,14 @@ export const LightGrid = {
     const x0 = Math.max(0, Math.floor((bx - br - ox) / GRID_S)), x1 = Math.min(GRID_N - 1, Math.floor((bx + br - ox) / GRID_S));
     const z0 = Math.max(0, Math.floor((bz - br - oz) / GRID_S)), z1 = Math.min(GRID_N - 1, Math.floor((bz + br - oz) / GRID_S));
     if (x1 < x0 || z1 < z0) return;
-    let used = false;
+    let used = false; const lum = r * .3 + g * .6 + b * .1, r2 = br * br, yy = Math.max(0, y - 1.5) ** 2;
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
-      const c = j * GRID_N + i, k = counts[c]; if (k >= 8) continue;
+      const c = j * GRID_N + i, k = counts[c];
       const px = Math.max(ox + i * GRID_S, Math.min(bx, ox + (i + 1) * GRID_S)) - bx, pz = Math.max(oz + j * GRID_S, Math.min(bz, oz + (j + 1) * GRID_S)) - bz;
-      if (px * px + pz * pz > br * br) continue;
-      gridData[c * 8 + k] = n; counts[c] = k + 1; used = true;
+      const d2 = px * px + pz * pz; if (d2 > r2) continue;
+      const q = d2 / r2, w = lum * (1 - q * q) ** 2 / (d2 + yy + .9), o = c * 8; let p = Math.min(k, 8); while (p > 0 && weights[o + p - 1] < w) p--; if (p > 7) continue;
+      for (let m = Math.min(k, 7); m > p; m--) { gridData[o + m] = gridData[o + m - 1]; weights[o + m] = weights[o + m - 1]; }
+      gridData[o + p] = n; weights[o + p] = w; if (k < 8) counts[c] = k + 1; used = true;
     }
     if (!used) return;
     const o = n * 4, W = MAX_LIGHTS * 4;

@@ -17,7 +17,7 @@ export class Game {
     const z = this.zone = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(4.3, 4.55, 64).rotateX(-Math.PI / 2), glow(RED, .8, 0)), beam = new THREE.Mesh(new THREE.CylinderGeometry(4.45, 4.45, 2.4, 64, 1, true).translate(0, 1.2, 0), glow(RED, .11, 2.4)), mast = new THREE.Mesh(new THREE.CylinderGeometry(.10, .10, 60, 8, 1, true).translate(0, 30, 0), glow(RED, .42, 60)); ring.position.y = .04; z.add(ring, beam, mast); z.visible = false; this.scene.add(z);
   }
   /** start pose for a shift: {x, z, yaw}. The first routes are fixed so that times can be compared. */
-  prepare(v) { this.clear(); this.v = v; this.goal = SHIFTS[v][1]; this.rand = rng({ one: .137, shift: .731 }[v] || Math.random()); return this.at = this.lane(0, 4, -6 * PITCH + 30, 1); }
+  prepare(v) { this.clear(); this.v = v; this.goal = SHIFTS[v][1]; this.rand = rng({ one: .137, shift: .731 }[v] || Math.random()); return this.at = this.lane(0, 7, 20 * PITCH + 24, 1); }
   lane(ax, i, p, dir) { const r = ax ? street(i) : ave(i), L = r.lanes.filter(l => l.dir === dir).sort((a, b) => Math.abs(a.o) - Math.abs(b.o))[0] || r.lanes[0]; return ax ? { x: p, z: r.z + L.o, yaw: dir > 0 ? -Math.PI / 2 : Math.PI / 2 } : { x: r.x + L.o, z: p, yaw: dir > 0 ? Math.PI : 0 }; }
   clear() { this.state = 'idle'; this.zone.visible = false; this.peds.extra.length = 0; this.R = null; this.marks = []; this.fare = null; this.target = null; this.car.roof(0); }
   begin() { this.t = 0; this.rides = []; this.money = 0; this.newFare(); this.state = 'count'; this.cd = 3.4; this.cl = 4; this.player.frozen = true; }

@@ -1,6 +1,7 @@
 // All textures are generated at start-up: facades and asphalt on the GPU, signs and billboards on a 2D canvas.
 import * as THREE from 'three';
 import { NOISE, fsMaterial, fsRender } from './gfx.js';
+import { PHOTO, FPH, MEAN } from './real.js';
 
 /** Facade styles: bay width, floor height (m) and the window rectangle inside one bay. Order = texture array layer. */
 export const FACADES = [
@@ -12,13 +13,14 @@ export const FACADES = [
   { k: 'party', bw: 4, fh: 4, r: [0, 0, 0, 0], ro: 1 }, { k: 'brownstone', bw: 2.5, fh: 3.5, r: [.25, .14, .75, .82], ro: .1 },
 ];
 
-const FAC = NOISE + /* glsl */`
+const FAC = NOISE + PHOTO + /* glsl */`
+uniform vec4 uFP; uniform vec3 uFM; vec3 phot(vec2 p){ vec2 q=p*.25*uFP.xy; return phA(q,uFP.z,dFdx(uv)*uFP.xy,dFdy(uv)*uFP.xy)/uFM; }
 uniform int uSt,uOut; uniform vec4 uR; uniform vec2 uSz;
 float pv(vec2 p,float n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(mod(i,n)),h21(mod(i+vec2(1,0),n)),f.x),mix(h21(mod(i+vec2(0,1),n)),h21(mod(i+vec2(1,1),n)),f.x),f.y);}
 float pf(vec2 p,float n){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*pv(p,n);p*=2.;n*=2.;a*=.5;}return s;}
 float bx(vec2 p,vec4 r,float e){vec2 a=smoothstep(r.xy-e,r.xy+e,p)*(1.-smoothstep(r.zw-e,r.zw+e,p));return a.x*a.y;}
 struct S{float h;vec3 c;float r;float m;};
-void brick(inout S s,vec2 q,vec2 cnt,vec3 a,vec3 b,vec3 mo){ vec2 g=q*cnt; float row=floor(g.y); g.x+=.5*mod(row,2.); vec2 id=vec2(mod(floor(g.x),cnt.x*4.),mod(row,cnt.y*4.)),f=fract(g); float e=min(min(f.x,1.-f.x)*uSz.x/cnt.x,min(f.y,1.-f.y)*uSz.y/cnt.y); float k=smoothstep(.003,.009,e); float n=h21(id+3.1); s.c=mix(mo,mix(a,b,n)*(.82+.36*h21(id+9.)),k); s.h=k*.006+n*.002*k; s.r=mix(.95,.82,k); }
+void brick(inout S s,vec2 q,vec2 cnt,vec3 a,vec3 b,vec3 mo){ vec2 g=q*cnt; float row=floor(g.y); g.x+=.5*mod(row,2.); vec2 id=vec2(mod(floor(g.x),cnt.x*4.),mod(row,cnt.y*4.)),f=fract(g); float e=min(min(f.x,1.-f.x)*uSz.x/cnt.x,min(f.y,1.-f.y)*uSz.y/cnt.y); float k=smoothstep(.003,.009,e); float n=h21(id+3.1); s.c=mix(mo,mix(a,b,n)*(.82+.36*h21(id+9.)),k); s.h=0.; s.c=mix(a,b,.45)*mix(vec3(1.),phot(q),1.); s.r=.86; }
 void win(inout S s,vec2 f,vec4 r,float dep,vec3 fr,float fw,int kind){ // recessed window with frame, sash and sill
   float in0=bx(f,r,.004); if(in0<=0.)return; vec2 q=(f-r.xy)/(r.zw-r.xy); vec2 sz=(r.zw-r.xy)*uSz; vec2 e=min(q,1.-q)*sz; float ed=min(e.x,e.y); float g=smoothstep(fw,fw+.012,ed);
   if(kind==1){g*=smoothstep(.02,.034,abs(q.y-.5)*sz.y);} if(kind==2){g*=smoothstep(.02,.034,abs(q.y-.5)*sz.y)*smoothstep(.03,.045,abs(q.x-.5)*sz.x);} if(kind==3){g*=smoothstep(.018,.03,abs(q.x-.5)*sz.x)*smoothstep(.018,.03,abs(q.y-.72)*sz.y);} if(kind==4){g*=smoothstep(.02,.03,abs(fract(q.x*2.)-.5)*sz.x*.5);}
@@ -26,16 +28,16 @@ void win(inout S s,vec2 f,vec4 r,float dep,vec3 fr,float fw,int kind){ // recess
 S sty(vec2 p){ vec2 q=p,f=fract(p),c=floor(p); S s; s.h=0.;s.c=vec3(.5);s.r=.85;s.m=0.; float n=pf(p*3.,12.),fine=pf(p*40.,160.);
   if(uSt==0){ brick(s,p,vec2(13.,44.),vec3(.34,.115,.075),vec3(.46,.19,.12),vec3(.36,.31,.27)); vec4 l=vec4(uR.x-.05,uR.w,uR.z+.05,uR.w+.075); float k=bx(f,l,.004)+bx(f,vec4(uR.x-.06,uR.y-.045,uR.z+.06,uR.y),.004); s.c=mix(s.c,vec3(.52,.47,.40)*(.8+.3*n),min(k,1.)); s.h=mix(s.h,.07,min(k,1.)); win(s,f,uR,.16,vec3(.20,.21,.20),.05,1); }
   else if(uSt==1){ brick(s,p,vec2(15.,44.),vec3(.50,.38,.25),vec3(.62,.50,.35),vec3(.50,.45,.38)); float k=bx(f,vec4(uR.x-.03,uR.y-.05,uR.z+.03,uR.y),.004); float band=bx(f,vec4(-1.,.93,2.,.985),.004)*step(c.y,.5); s.c=mix(s.c,vec3(.66,.60,.50),max(k,band)); s.h=mix(s.h,.06,max(k,band)); win(s,f,uR,.15,vec3(.10,.13,.11),.05,2); }
-  else if(uSt==2){ vec2 g=p*vec2(2.,5.); g.x+=.5*mod(floor(g.y),2.); vec2 e=min(fract(g),1.-fract(g))*uSz/vec2(2.,5.); float j=smoothstep(.004,.012,min(e.x,e.y)); s.c=vec3(.60,.555,.475)*(.84+.3*n)*(.93+.1*h21(mod(floor(g),vec2(8.,20.))))*mix(.7,1.,j); s.h=j*.01; float sp=bx(f,vec4(uR.x,-.02,uR.z,uR.y),.006)+bx(f,vec4(uR.x,uR.w,uR.z,1.02),.006); s.h-=sp*.12; s.c=mix(s.c,vec3(.20,.215,.20)*(.8+.4*n),sp*.9); win(s,f,uR,.28,vec3(.13,.14,.13),.05,1); }
-  else if(uSt==3){ float pier=1.-bx(f,vec4(uR.x,-1.,uR.z,2.),.01); float fl=.5+.5*cos((f.x)*6.2832*5.); s.c=vec3(.57,.52,.44)*(.82+.32*n); s.h=pier*(.10+.022*fl); s.c*=.86+.14*fl; vec2 z=(f-vec2(.5,.08))*vec2(1.,1.5); float zig=step(.5,fract((abs(z.x)+f.y)*7.)); s.c=mix(mix(vec3(.16,.13,.11),vec3(.33,.25,.15),zig),s.c,pier); s.h-=(1.-pier)*(.12-.02*zig); win(s,f,uR,.26,vec3(.17,.13,.09),.04,1); }
+  else if(uSt==2){ vec2 g=p*vec2(2.,5.); g.x+=.5*mod(floor(g.y),2.); vec2 e=min(fract(g),1.-fract(g))*uSz/vec2(2.,5.); float j=smoothstep(.004,.012,min(e.x,e.y)); s.c=vec3(.60,.555,.475)*phot(p)*(.84+.3*n)*(.93+.1*h21(mod(floor(g),vec2(8.,20.))))*mix(.7,1.,j); s.h=j*.01; float sp=bx(f,vec4(uR.x,-.02,uR.z,uR.y),.006)+bx(f,vec4(uR.x,uR.w,uR.z,1.02),.006); s.h-=sp*.12; s.c=mix(s.c,vec3(.20,.215,.20)*(.8+.4*n),sp*.9); win(s,f,uR,.28,vec3(.13,.14,.13),.05,1); }
+  else if(uSt==3){ float pier=1.-bx(f,vec4(uR.x,-1.,uR.z,2.),.01); float fl=.5+.5*cos((f.x)*6.2832*5.); s.c=vec3(.57,.52,.44)*phot(p)*(.82+.32*n); s.h=pier*(.10+.022*fl); s.c*=.86+.14*fl; vec2 z=(f-vec2(.5,.08))*vec2(1.,1.5); float zig=step(.5,fract((abs(z.x)+f.y)*7.)); s.c=mix(mix(vec3(.16,.13,.11),vec3(.33,.25,.15),zig),s.c,pier); s.h-=(1.-pier)*(.12-.02*zig); win(s,f,uR,.26,vec3(.17,.13,.09),.04,1); }
   else if(uSt==4){ s.c=vec3(.055,.095,.125)*(.9+.2*h21(c)); s.r=.12; s.h=0.; vec2 e=min(f,1.-f)*uSz; float mu=1.-smoothstep(.028,.036,min(e.x,abs(f.y-uR.y)*uSz.y)); win(s,f,uR,.0,vec3(.36,.40,.43),.012,0); s.c=mix(s.c,vec3(.42,.46,.50),mu); s.h+=mu*.07; s.r=mix(s.r,.32,mu); s.m*=1.-mu; }
   else if(uSt==5){ vec2 e=min(f,1.-f)*uSz; s.c=vec3(.030,.024,.019); s.r=.25; win(s,f,uR,.02,vec3(.055,.042,.03),.03,0); float mu=1.-smoothstep(.05,.06,e.x); s.c=mix(s.c,vec3(.085,.062,.042),mu); s.h+=mu*.16; s.r=mix(s.r,.38,mu); s.m*=1.-mu; }
   else if(uSt==6){ brick(s,p,vec2(17.,40.),vec3(.66,.65,.62),vec3(.74,.73,.70),vec3(.55,.54,.52)); float k=bx(f,vec4(-1.,uR.y-.05,2.,uR.y),.004); s.c=mix(s.c,vec3(.6,.6,.58),k); s.h=mix(s.h,.05,k); win(s,f,uR,.11,vec3(.50,.51,.52),.045,4); }
-  else if(uSt==7){ s.c=vec3(.42,.405,.38)*(.66+.55*n)*(.9+.2*fine); float fr=1.-bx(f,vec4(uR.x-.05,uR.y-.05,uR.z+.05,uR.w+.05),.012); s.h=fr*.20; s.c*=mix(.72,1.,fr); float tie=length(fract(f*vec2(4.,4.))-.5); s.h-=.01*(1.-smoothstep(.03,.05,tie))*fr; win(s,f,uR,.18,vec3(.09,.09,.09),.05,4); }
+  else if(uSt==7){ s.c=vec3(.42,.405,.38)*phot(p)*(.72+.45*n); float fr=1.-bx(f,vec4(uR.x-.05,uR.y-.05,uR.z+.05,uR.w+.05),.012); s.h=fr*.20; s.c*=mix(.72,1.,fr); float tie=length(fract(f*vec2(4.,4.))-.5); s.h-=.01*(1.-smoothstep(.03,.05,tie))*fr; win(s,f,uR,.18,vec3(.09,.09,.09),.05,4); }
   else if(uSt==8){ s.c=vec3(.66,.645,.60)*(.85+.25*n); float cx=abs(f.x-.5)*2.; float col=smoothstep(.72,.74,cx)*(1.-smoothstep(.97,.99,cx)); float rd=sqrt(max(0.,1.-pow((cx-.855)/.125,2.))); s.h=col*rd*.20*step(.08,f.y)*step(f.y,.84); float cap=bx(f,vec4(-1.,.82,2.,.88),.006)+bx(f,vec4(-1.,.0,2.,.05),.006); s.h=max(s.h,cap*.24); float cor=bx(f,vec4(-1.,.93,2.,1.01),.005); s.h=max(s.h,cor*.30); vec4 r=uR; vec2 w=(f-vec2(.5,r.w-.17))*uSz; float arch=step(length(vec2(w.x,max(w.y,0.)*1.5)),(r.z-r.x)*.5*uSz.x); S t=s; win(t,f,r,.22,vec3(.56,.54,.5),.06,2); if(arch>.5)s=t; }
   else if(uSt==9){ vec2 e=min(f,1.-f)*uSz; s.c=vec3(.46,.48,.50); s.r=.3; win(s,f,uR,.01,vec3(.55,.57,.6),.015,0); float fin=1.-smoothstep(.035,.045,e.x); s.h+=fin*.24; s.c=mix(s.c,vec3(.66,.68,.70),fin); s.m*=1.-fin; float fr=smoothstep(.0,.35,f.y-uR.y); s.c=mix(s.c,vec3(.35,.40,.44),(1.-fr)*s.m*.5); s.m*=mix(.35,1.,fr); }
   else if(uSt==10){ brick(s,p,vec2(20.,54.),vec3(.30,.13,.09),vec3(.40,.21,.15),vec3(.36,.33,.30)); float pt=smoothstep(.45,.62,pf(p*1.,4.)); s.c=mix(s.c,vec3(.42,.38,.34)*(.8+.4*n),pt*.55); s.c*=.75+.4*pf(vec2(p.x*6.,p.y*.5+3.),24.); }
-  else { s.c=vec3(.235,.13,.09)*(.75+.5*n)*(.9+.2*fine); vec2 g=p*vec2(1.5,6.); float j=smoothstep(.01,.03,min(fract(g.y),1.-fract(g.y))); s.h=j*.004; float hood=bx(f,vec4(uR.x-.09,uR.w+.01,uR.z+.09,uR.w+.09),.005); float sur=bx(f,vec4(uR.x-.05,uR.y-.05,uR.z+.05,uR.w+.01),.005); s.h=max(s.h,sur*.05); s.h=max(s.h,hood*.17); s.c*=1.+.25*max(hood,sur); win(s,f,uR,.15,vec3(.07,.05,.04),.055,1); }
+  else { s.c=vec3(.235,.13,.09)*phot(p)*(.8+.4*n); vec2 g=p*vec2(1.5,6.); float j=smoothstep(.01,.03,min(fract(g.y),1.-fract(g.y))); s.h=j*.004; float hood=bx(f,vec4(uR.x-.09,uR.w+.01,uR.z+.09,uR.w+.09),.005); float sur=bx(f,vec4(uR.x-.05,uR.y-.05,uR.z+.05,uR.w+.01),.005); s.h=max(s.h,sur*.05); s.h=max(s.h,hood*.17); s.c*=1.+.25*max(hood,sur); win(s,f,uR,.15,vec3(.07,.05,.04),.055,1); }
   // grime: streaks below sills and general soot
   float st=pf(vec2(p.x*22.,p.y*1.2),88.); if(s.m<.5)s.c*=mix(1.,.62+.5*st,.40*smoothstep(.9,.1,f.y))*(.86+.24*pf(p*1.5+4.,6.));
   return s; }
@@ -47,13 +49,13 @@ vec2 vo(vec2 p,float n){vec2 i=floor(p),f=fract(p);float d=9.;float id=0.;for(in
 float ht(vec2 p){vec2 a=vo(p*110.,110.),b=vo(p*220.,220.);return (1.-a.x)*.75*(.4+.6*a.y)+(1.-b.x)*.35;}
 void main(){ vec2 e=vec2(1./1024.,0.); float h=ht(uv); vec2 g=vec2(ht(uv+e.xy)-ht(uv-e.xy),ht(uv+e.yx)-ht(uv-e.yx)); vec3 n=normalize(vec3(-g*1.1,1.)); vec2 a=vo(uv*110.,110.); float al=.5+.5*(a.y-.5)*smoothstep(.55,.2,a.x)+.25*(pv(uv*16.,16.)-.5)+.2*(pv(uv*400.,400.)-.5); O=vec4(n.xy*.5+.5,al,clamp(h,0.,1.)); }`;
 
-export function bakeGPU(r, size) {
+export function bakeGPU(r, size, ph) {
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, FACADES.length, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8 }); return t; };
-  const A = mk(), B = mk(), m = fsMaterial(FAC, { uSt: { value: 0 }, uOut: { value: 0 }, uR: { value: new THREE.Vector4() }, uSz: { value: new THREE.Vector2() } });
-  [A, B].forEach((t, o) => FACADES.forEach((f, i) => { t.texture.generateMipmaps = i === FACADES.length - 1; m.uniforms.uSt.value = i; m.uniforms.uOut.value = o; m.uniforms.uR.value.set(...f.r); m.uniforms.uSz.value.set(f.bw, f.fh); fsRender(r, m, t, i); }));
+  const A = mk(), B = mk(), m = fsMaterial(FAC, { uSt: { value: 0 }, uOut: { value: 0 }, uR: { value: new THREE.Vector4() }, uSz: { value: new THREE.Vector2() }, uFP: { value: new THREE.Vector4() }, uFM: { value: new THREE.Vector3() }, ...ph });
+  [A, B].forEach((t, o) => FACADES.forEach((f, i) => { t.texture.generateMipmaps = i === FACADES.length - 1; m.uniforms.uSt.value = i; m.uniforms.uOut.value = o; m.uniforms.uR.value.set(...f.r); m.uniforms.uSz.value.set(f.bw, f.fh); m.uniforms.uFP.value.set(FPH[i][1], FPH[i][2], FPH[i][0], 0); m.uniforms.uFM.value.set(...MEAN[FPH[i][0]]); fsRender(r, m, t, i); }));
   const asph = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 16 });
   const am = fsMaterial(ASPH, {}); fsRender(r, am, asph); m.dispose(); am.dispose(); r.setRenderTarget(null);
-  return { facA: A.texture, facB: B.texture, asphalt: asph.texture };
+  return { ph, facA: A.texture, facB: B.texture, asphalt: asph.texture };
 }
 
 /* ---------- canvas atlases ---------- */
@@ -61,7 +63,7 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 const tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
 const fit = (g, s, x, y, w, px, font) => { g.font = font.replace('$', px); const m = g.measureText(s).width; g.save(); g.translate(x, y); if (m > w) g.scale(w / m, 1); g.fillText(s, 0, 0); g.restore(); };
 
-export const SHOPS = ['LUCKY SLICE PIZZA', 'GOLDEN WOK', 'HALAL CORNER', 'MOE\'S BAGELS', '24 HR DELI GROCERY', 'NAILS & SPA', 'CHECKS CASHED', 'LAUNDROMAT', 'IRISH PUB', 'RAMEN HOUSE', 'CITY PHARMACY', 'VINTAGE RECORDS', 'FLOWERS', 'TATTOO', 'STEAK HOUSE', 'PAWN & LOAN', 'ESPRESSO BAR', 'DINER', 'LIQUORS', 'SHOE REPAIR', 'COMEDY CELLAR', 'JAZZ CLUB', 'TACOS EL REY', 'BARBER SHOP', 'BOOKS', 'DUMPLING BAR', 'PARKING', 'HARDWARE', 'OPTICAL', 'DONUTS', 'SUSHI KAI', 'HOTEL', 'THEATRE', 'CURRY ROW', 'CIGARS', 'GYM 24/7', 'FRESH JUICE', 'ELECTRONICS', 'SOUVENIRS', 'CAMERA SHOP', 'TAILOR', 'BURGER STAND', 'BODEGA', 'PSYCHIC', 'DRY CLEANERS', 'GALLERY', 'BROADWAY GIFTS', 'FALAFEL', 'BAKERY', 'WINE & SPIRITS', 'KARAOKE', 'NOODLE SHOP', 'DENIM CO', 'SNEAKER LAB', 'PET SUPPLY', 'GREEN GROCER', 'BIKE SHOP', 'POKE BOWL', 'CREPES', 'SANDWICHES', 'ICE CREAM', 'SMOKE SHOP', 'PHONE REPAIR', 'THE OYSTER ROOM'];
+export const SHOPS = ['LUCKY SLICE PIZZA', 'GOLDEN WOK', 'HALAL CORNER', 'MOE\'S BAGELS', '24 HR DELI GROCERY', 'NAILS & SPA', 'CHECKS CASHED', 'LAUNDROMAT', 'IRISH PUB', 'RAMEN HOUSE', 'CITY PHARMACY', 'VINTAGE RECORDS', 'FLOWERS', 'TATTOO', 'STEAK HOUSE', 'PAWN & LOAN', 'ESPRESSO BAR', 'DINER', 'LIQUORS', 'SHOE REPAIR', 'COMEDY CELLAR', 'JAZZ CLUB', 'TACOS EL REY', 'BARBER SHOP', 'BOOKS', 'DUMPLING BAR', 'PARKING', 'HARDWARE', 'OPTICAL', 'DONUTS', 'SUSHI KAI', 'HOTEL', 'THEATRE', 'CURRY ROW', 'CIGARS', 'BOXING GYM', 'FRESH JUICE', 'ELECTRONICS', 'SOUVENIRS', 'CAMERA SHOP', 'TAILOR', 'BURGER STAND', 'BODEGA', 'PSYCHIC', 'DRY CLEANERS', 'GALLERY', 'BROADWAY GIFTS', 'FALAFEL', 'BAKERY', 'WINE & SPIRITS', 'KARAOKE', 'NOODLE SHOP', 'DENIM CO', 'SHOE SHINE', 'PET SUPPLY', 'GREEN GROCER', 'BIKE SHOP', 'HOT DOGS', 'CREPES', 'SANDWICHES', 'ICE CREAM', 'SMOKE SHOP', 'RADIO REPAIR', 'THE OYSTER ROOM'];
 export function shopAtlas() {
   const [c, g] = canvas(2048, 2048), pal = [['#b3121d', '#fff'], ['#0d0d0f', '#ffd9a0'], ['#f2efe6', '#b3121d'], ['#0e3b2e', '#f4e9c8'], ['#f5c518', '#111'], ['#16325c', '#fff'], ['#1a1a1a', '#ff3b30'], ['#fff', '#111'], ['#3a1f14', '#f3dcb4'], ['#0b0b0e', '#7fe3ff'], ['#c8102e', '#ffe08a'], ['#0b0b0e', '#ff6fae']];
   const fonts = ['700 $px "Barlow Condensed"', 'italic 700 $px Georgia,serif', '700 $px "Overpass"', '700 $px Georgia,serif', '600 $px "Barlow Condensed"'];
