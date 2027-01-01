@@ -1,4 +1,4 @@
-# Steam & Chrome
+# Night Fare
 
 Taxispiel im Browser: ein klassisches New Yorker Taxi, eine verregnete Nacht. Fahrgast abholen, ans Ziel bringen, die Uhr läuft. Eine Einzelfahrt, eine Nachtschicht mit fünf Fahrten oder endlos.
 
@@ -6,7 +6,7 @@ Taxispiel im Browser: ein klassisches New Yorker Taxi, eine verregnete Nacht. Fa
 
 Kein Build-Schritt. Den Ordner über einen Webserver ausliefern, zum Beispiel:
 
-    cd steam-and-chrome && python3 -m http.server 8000
+    cd night-fare && python3 -m http.server 8000
 
 Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 öffnen. Direkt per `file://` laden Browser keine Module.
 

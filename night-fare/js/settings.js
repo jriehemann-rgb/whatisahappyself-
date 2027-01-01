@@ -7,8 +7,8 @@ export const PRESETS = {
 };
 const DEF = { quality: 'auto', assist: 2, units: 'kmh', volume: .8, radio: .8, station: 0, traffic: 1, mb: 1, dof: true, shake: 1, fov: 72, dynres: true, fps: false, times: {} };
 export const S = { ...DEF };
-try { Object.assign(S, JSON.parse(localStorage.getItem('steam-chrome') || '{}')); } catch { /* private mode */ }
-export const save = () => { try { localStorage.setItem('steam-chrome', JSON.stringify(S)); } catch { /* private mode */ } };
+try { Object.assign(S, JSON.parse(localStorage.getItem('night-fare') || localStorage.getItem('steam-chrome') || '{}')); } catch { /* private mode */ }
+export const save = () => { try { localStorage.setItem('night-fare', JSON.stringify(S)); } catch { /* private mode */ } };
 /** pick a starting preset from the GPU name; refined at runtime by the resolution scaler */
 export function detect(gl) {
   const x = gl.getExtension('WEBGL_debug_renderer_info'), n = (x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '';

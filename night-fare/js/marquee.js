@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { patch } from './gfx.js';
 
-const TEXT = 'STEAM & CHROME', CAP = 1.75, BASE = 3.75, BACK = 8.5, PX = 150; // cap height, letter foot, distance behind the cab (m), texels per metre
+const TEXT = 'NIGHT FARE', CAP = 2.15, BASE = 3.45, BACK = 8.5, PX = 150; // cap height, letter foot, distance behind the cab (m), texels per metre
 
 export class Marquee {
   constructor(scene) {
