@@ -110,7 +110,7 @@ export function adAtlas() {
 }
 export function leafTexture() {
   const [c, g] = canvas(256, 256); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 420; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * 114, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 26 + R() * 40 | 0; g.save(); g.translate(x, y); g.rotate(R() * 6.28); g.fillStyle = `hsl(${74 + R() * 30},${26 + R() * 18}%,${l * .5}%)`; g.beginPath(); g.ellipse(0, 0, 8.5 + R() * 4, 3.6 + R() * 2, 0, 0, 7); g.fill(); g.restore(); }
+  for (let i = 0; i < 150; i++) { const a = R() * 6.283, d = Math.pow(R(), .7) * 112, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, l = 26 + R() * 40 | 0; g.save(); g.translate(x, y); g.rotate(R() * 6.28); g.fillStyle = `hsl(${74 + R() * 30},${26 + R() * 18}%,${l * .5}%)`; g.beginPath(); g.ellipse(0, 0, 13 + R() * 6, 5.6 + R() * 2.6, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(190,200,120,.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-13, 0); g.lineTo(13, 0); g.stroke(); g.restore(); }
   const t = tex(c); t.premultiplyAlpha = false; return t;
 }
 export function puffTexture() {

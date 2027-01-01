@@ -13,7 +13,7 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogCol: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() },
   uFogD: { value: 0.0006 }, uCanyon: { value: 0.55 }, uBounce: { value: new THREE.Color() },
   uLights: { value: lightTex }, uGrid: { value: gridTex }, uGridO: { value: new THREE.Vector2() },
-  uCube: { value: null }, uCubeI: { value: 1 }, uMaxL: { value: 8 }, uSig: { value: 0 }, uInterior: { value: 1 },
+  uCloudSh: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeI: { value: 1 }, uMaxL: { value: 8 }, uSig: { value: 0 }, uInterior: { value: 1 },
 };
 
 export const NOISE = /* glsl */`
@@ -28,7 +28,7 @@ const PARS = /* glsl */`
 layout(location = 1) out highp vec4 gAux;
 varying vec3 vWPos;
 uniform float uTime,uWet,uRain,uNight,uFogD,uCanyon,uCubeI,uSig,uInterior; uniform int uMaxL;
-uniform vec3 uSunDir,uFogCol,uFogSun,uBounce; uniform vec2 uGridO;
+uniform vec4 uCloudSh; uniform vec3 uSunDir,uFogCol,uFogSun,uBounce; uniform vec2 uGridO;
 uniform highp sampler2D uLights,uGrid; uniform samplerCube uCube;
 ${NOISE}
 vec3 applyFog(vec3 c,vec3 wp){
@@ -52,6 +52,7 @@ const DIRLIGHT = /* glsl */`
     directLight.color*=s;
   }
   #endif
+  if(uCloudSh.z>.01){ vec2 cs=(vWPos.xz+uSunDir.xz/max(uSunDir.y,.15)*900.+uCloudSh.xy)/620.; directLight.color*=1.-uCloudSh.z*smoothstep(.46,.66,vn(cs)*.7+vn(cs*2.7+5.)*.3); }
   directLight.color*=smoothstep(-1.2,-.1,vWPos.y);
   RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 }
@@ -96,7 +97,7 @@ const LIGHTS_END = SC.lights_fragment_end + /* glsl */`
   #ifndef DYN
   reflectedLight.indirectSpecular*=amb;
   #endif
-  reflectedLight.indirectDiffuse+=material.diffuseColor*uBounce*smoothstep(-2.,0.,vWPos.y);
+  reflectedLight.indirectDiffuse+=material.diffuseColor*uBounce*smoothstep(-2.,0.,vWPos.y)*(1.+uNight*1.1*exp(-max(vWPos.y,0.)*.10)); // lamps and shopfronts light the street canyon from below
 }`;
 
 let uid = 0;

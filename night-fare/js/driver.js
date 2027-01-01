@@ -25,7 +25,7 @@ export class Driver {
     const hair = patch(new THREE.MeshStandardMaterial({ map: R.dhair, alphaTest: .35, roughness: .6, side: THREE.DoubleSide }), { key: 'driverhair', uniforms: { uNear: this.near }, fpars: 'uniform float uNear;', map: 'if(distance(vWPos,cameraPosition)<uNear)discard;' });
     { const a = I.array, o = J.c[0] + J.c[1], P = at.position, e = J.bones.find(q => q.n === 'LEye'), ex = e.b; let n = o; for (let i = o; i < a.length; i += 3) if (Math.abs(P.getY(a[i]) - ex[1]) < .035 && P.getZ(a[i]) < ex[2] + .03) { a[n++] = a[i]; a[n++] = a[i + 1]; a[n++] = a[i + 2]; } J.c[2] = n - o; }
     let s = 0; this.parts = [[mat(R.dba, R.dbb, 0), J.c[0]], [mat(R.dha, R.dhb, 1), J.c[1]], [hair, J.c[2]]].map(([m, n]) => { const g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(I); g.setDrawRange(s, n); s += n; const o = new THREE.SkinnedMesh(g, m); o.bind(sk, new M4()); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.layers.set(1); o.layers.enable(2); this.root.add(o); return o; });
-    body.updateWorldMatrix(true, true); this.toRoot = new M4().copy(this.root.matrixWorld).invert(); this.hq = this.b.Head.quaternion.clone(); this.t = 0; this.arms = ['L', 'R'].map(s => this.rig(s));
+    body.updateWorldMatrix(true, true); this.toRoot = new M4().copy(this.root.matrixWorld).invert(); this.hq = this.b.Head.quaternion.clone(); this.legs(J); this.t = 0; this.arms = ['L', 'R'].map(s => this.rig(s));
   }
   wp(n) { return v().setFromMatrixPosition(this.b[n].matrixWorld).applyMatrix4(this.toRoot); }
   wq(n) { const q = new Q4(); new M4().multiplyMatrices(this.toRoot, this.b[n].matrixWorld).decompose(v(), q, v()); return q; }
@@ -40,6 +40,16 @@ export class Driver {
         const C = f ? curl([38, 112, 158][i], 0, sp) : dir(...[[.62, .55, .42], [.42, .55, .70], [.15, .50, .85]][i]), O = f ? curl([12, 34, 52][i], 0, sp * 1.5) : dir(...[[.60, .70, .20], [.70, .60, .30], [.72, .50, .42]][i]);
         const qc = new Q4().setFromUnitVectors(ax, C).multiply(r), qo = new Q4().setFromUnitVectors(ax, O).multiply(r); a.fingers.push([B, pc.clone().invert().multiply(qc), po.clone().invert().multiply(qo)]); pc = qc; po = qo; } }
     a.g = a.home; return a;
+  }
+  /** legs solved into the footwell: left foot flat on the floor, right foot on the pedals, both inside the body */
+  legs(J) {
+    const bind = n => { const b = J.bones.find(j => j.n === n).b; return new Q4(b[3], b[4], b[5], b[6]); };
+    for (const [s, x, y, z, pitch] of [['L', -.60, .385, -.44, .10], ['R', -.34, .405, -.47, .42]]) {
+      const n = k => `${s}_${k}`, H = this.wp(n('Thigh')), K = this.wp(n('Calf')), F = this.wp(n('Foot')), l1 = K.distanceTo(H), l2 = F.distanceTo(K), T = v(x, y, z).sub(this.root.position), HT = T.clone().sub(H), L = Math.min(HT.length(), (l1 + l2) * .995); HT.normalize();
+      const pole = v(s === 'L' ? -.16 : .10, 1, 0); pole.addScaledVector(HT, -pole.dot(HT)).normalize(); const c = clamp((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), E = H.clone().addScaledVector(HT, c * l1).addScaledVector(pole, Math.sqrt(1 - c * c) * l1), A = H.clone().addScaledVector(HT, L);
+      const tq = new Q4().setFromUnitVectors(K.clone().sub(H).normalize(), E.clone().sub(H).normalize()).multiply(this.wq(n('Thigh'))), d = A.sub(E).normalize(), cq = new Q4().setFromUnitVectors(F.clone().sub(K).normalize(), d).multiply(this.wq(n('Calf'))), fq = new Q4().setFromAxisAngle(v(1, 0, 0), pitch).multiply(bind(n('Foot')));
+      const P = this.b[n('Thigh')].parent, pq = new Q4(); new M4().multiplyMatrices(this.toRoot, P.matrixWorld).decompose(v(), pq, v());
+      this.b[n('Thigh')].quaternion.copy(pq.invert()).multiply(tq); this.b[n('Calf')].quaternion.copy(tq.clone().invert()).multiply(cq); this.b[n('Foot')].quaternion.copy(cq.clone().invert()).multiply(fq); }
   }
   /** rot = steering wheel angle, look = where the driver turns the head */
   update(rot, dt, look) {
