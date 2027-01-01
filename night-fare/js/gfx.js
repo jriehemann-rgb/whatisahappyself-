@@ -138,7 +138,16 @@ export function patch(m, o = {}) {
 }
 patch.U = U;
 /** standing rain beads on paint: perturbs the view-space normal and the clear coat */
-export const BEADS = 'vec3 beads(vec2 p){ vec3 r=vec3(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?46.:88.),c=floor(q); vec3 h=h23(c+float(k)*19.); vec2 d=fract(q)-.5-(h.xy-.5)*.5; float R=.12+.26*h.z,l=length(d); if(h.x+h.y>.75&&l<R)r=vec3(d/R,smoothstep(R,R*.7,l)); } return r; }';
+export const BEADS = 'vec3 beads(vec2 p){ vec3 r=vec3(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?46.:88.),c=floor(q); vec3 h=h23(c+float(k)*19.); vec2 d=fract(q)-.5-(h.xy-.5)*.5; float R=.12+.26*h.z,l=length(d); if(h.x+h.y>1.02&&l<R)r=vec3(d/R,smoothstep(R,R*.7,l)); } return r; }';
+/** a film of water on the lacquer mirrors the street more strongly than dry clear coat */
+export const wetCoat = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0=vec3(mix(.04,.075,min(1.,uWet)));'); };
+/** shut lines of hood and trunk lid (0 inside the groove), and the pressed glass of round head and tail lamps, in car space */
+export const PANELS = `float seams(vec3 p,vec3 n){ float w=max(fwidth(p.x),max(fwidth(p.y),fwidth(p.z)))*.8,d=1.; vec2 a=abs(p.xz);
+  if(abs(n.y)>.45&&p.y<1.14){ vec2 q=p.z<0.?vec2(a.x-.672,abs(p.z+1.70)-.735):vec2(a.x-.636,abs(p.z-2.27)-.40); q+=.05; d=abs(length(max(q,0.))+min(max(q.x,q.y),0.)-.05); }
+  else if(abs(n.z)>.6&&p.z>0.&&p.y>.5){ vec2 q=vec2(a.x-.636,abs(p.y-.9)-.335)+.03; d=abs(length(max(q,0.))+min(max(q.x,q.y),0.)-.03); }
+  return 1.-(1.-smoothstep(.0032,.0036+w,d))*min(1.,.008/w); }
+float lensHead(vec3 p){ float x=abs(p.x); vec2 q=vec2(x-(x<.65?.545:.755),p.y-.735)/.085; float l=dot(q,q),fl=.70+.30*cos(q.x*30.)*smoothstep(1.,.7,abs(q.y)); fl*=.86+.14*cos(q.y*13.); return (exp(-l*6.)*1.5+.045+.10*smoothstep(.45,.95,l))*fl; }
+float lensTail(vec3 p){ vec2 q=vec2(abs(p.x)-.735,p.y-(p.y>.7225?.80:.645))/.060; float l=length(q); return (.10+.42*smoothstep(.2,1.,cos(l*24.)))*(.8+.2*cos(atan(q.y,q.x)*24.))+1.5*exp(-l*l*9.); }`;
 export const beadN = (o, n) => `{ float bw=min(1.,uWet*1.2)*smoothstep(9.,3.,length(vWPos-cameraPosition)); if(bw>.01){ vec3 bn=beads(abs(${n}.y)>.6?${o}.xz:abs(${n}.x)>.6?${o}.zy:${o}.xy); vec3 dv=vec3(bn.xy*bn.z*bw*.55,0.); normal=normalize(normal+dv); nonPerturbedNormal=normalize(nonPerturbedNormal+dv); } }`;
 
 /* ---------- clustered lights ---------- */
