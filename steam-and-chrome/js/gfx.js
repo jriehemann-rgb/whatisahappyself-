@@ -1,0 +1,185 @@
+// Shared render core: global uniforms, material patching (MRT aux buffer, two-cascade sun
+// shadows, clustered local lights, atmospheric fog, wetness) and the world-space light grid.
+import * as THREE from 'three';
+
+export const GRID_N = 64, GRID_S = 8, MAX_LIGHTS = 512;
+const lightData = new Float32Array(MAX_LIGHTS * 3 * 4), gridData = new Float32Array(GRID_N * 2 * GRID_N * 4);
+const ftex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+const lightTex = ftex(lightData, MAX_LIGHTS, 3), gridTex = ftex(gridData, GRID_N * 2, GRID_N);
+
+/** Uniforms shared by reference across every material in the game. */
+export const U = {
+  uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogCol: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() },
+  uFogD: { value: 0.0006 }, uCanyon: { value: 0.55 }, uBounce: { value: new THREE.Color() },
+  uLights: { value: lightTex }, uGrid: { value: gridTex }, uGridO: { value: new THREE.Vector2() },
+  uCube: { value: null }, uCubeI: { value: 1 }, uMaxL: { value: 8 }, uSig: { value: 0 }, uInterior: { value: 1 },
+};
+
+export const NOISE = /* glsl */`
+float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 h23(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+`;
+
+const PARS = /* glsl */`
+layout(location = 1) out highp vec4 gAux;
+varying vec3 vWPos;
+uniform float uTime,uWet,uRain,uNight,uFogD,uCanyon,uCubeI,uSig,uInterior; uniform int uMaxL;
+uniform vec3 uSunDir,uFogCol,uFogSun,uBounce; uniform vec2 uGridO;
+uniform highp sampler2D uLights,uGrid; uniform samplerCube uCube;
+${NOISE}
+vec3 applyFog(vec3 c,vec3 wp){
+  vec3 d=wp-cameraPosition; float L=length(d); d/=max(L,1e-3);
+  float h=max(wp.y+cameraPosition.y,0.)*.5; float k=uFogD*exp(-h*.0065);
+  float f=1.-exp(-pow(L*k,1.25));
+  vec3 fc=mix(uFogCol,uFogSun,pow(max(dot(d,uSunDir),0.),6.));
+  return mix(c,fc,clamp(f,0.,1.)*step(-.4,wp.y));
+}
+`;
+
+const DIRLIGHT = /* glsl */`
+#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+{ DirectionalLight dl=directionalLights[0]; getDirectionalLightInfo(dl,directLight);
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  if(receiveShadow){
+    vec3 a=abs(vDirectionalShadowCoord[0].xyz*2.-1.); float m=max(max(a.x,a.y),a.z); float s=1.;
+    float w=smoothstep(.82,.97,m);
+    if(w<1.) s=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,1.,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+    if(w>0.) s=mix(s,getShadow(directionalShadowMap[1],directionalLightShadows[1].shadowMapSize,1.,directionalLightShadows[1].shadowBias,directionalLightShadows[1].shadowRadius,vDirectionalShadowCoord[1]),w);
+    directLight.color*=s;
+  }
+  #endif
+  directLight.color*=smoothstep(-1.2,-.1,vWPos.y);
+  RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+}
+#endif
+#if defined( RE_Direct ) && !defined( NO_CLUSTER )
+{ ivec2 gc=ivec2(floor((vWPos.xz-uGridO)/${GRID_S}.));
+  if(uMaxL>0&&all(greaterThanEqual(gc,ivec2(0)))&&all(lessThan(gc,ivec2(${GRID_N})))){
+    vec4 ga=texelFetch(uGrid,ivec2(gc.x*2,gc.y),0),gb=texelFetch(uGrid,ivec2(gc.x*2+1,gc.y),0);
+    for(int i=0;i<uMaxL;i++){
+      float id=i<4?ga[i]:gb[i-4]; if(id<0.)break; int li=int(id);
+      vec4 l0=texelFetch(uLights,ivec2(li,0),0),l1=texelFetch(uLights,ivec2(li,1),0),l2=texelFetch(uLights,ivec2(li,2),0);
+      vec3 lv=l0.xyz-vWPos; float d2=dot(lv,lv),r=l0.w; if(d2>r*r)continue;
+      float q=d2/(r*r); float att=(1.-q*q); att=att*att/(d2+.9);
+      vec3 ld=lv*inversesqrt(d2);
+      if(l1.w>-1.) att*=smoothstep(l1.w,l2.w,dot(-ld,l2.xyz));
+      if(att<1e-4)continue;
+      directLight.direction=normalize((viewMatrix*vec4(ld,0.)).xyz); directLight.color=l1.rgb*att; directLight.visible=true;
+      RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+    }
+  }
+}
+#endif
+`;
+const SC = THREE.ShaderChunk;
+const LIGHTS_BEGIN = (() => {
+  const s = SC.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
+  return s.slice(0, a) + DIRLIGHT + s.slice(b);
+})();
+// "dyn": sharp reflections from the continuously re-rendered street cubemap instead of the blurry sky PMREM.
+const MAPS_DYN = SC.lights_fragment_maps.replaceAll('getIBLRadiance(', 'dynRad(');
+const DYNRAD = /* glsl */`
+vec3 dynRad(const in vec3 v,const in vec3 n,const in float r){
+  vec3 R=reflect(-v,n); R=normalize(mix(R,n,r*r)); R=inverseTransformDirection(R,viewMatrix);
+  return textureLod(uCube,vec3(R.x,R.y,R.z),sqrt(r)*6.5).rgb*uCubeI;
+}`;
+const LIGHTS_END = SC.lights_fragment_end + /* glsl */`
+{ float amb=mix(uCanyon,1.,smoothstep(0.,70.,vWPos.y))*mix(.035,1.,smoothstep(-2.5,0.,vWPos.y));
+  #ifdef AMB_SCALE
+  amb*=AMB_SCALE;
+  #endif
+  reflectedLight.indirectDiffuse*=amb;
+  #ifndef DYN
+  reflectedLight.indirectSpecular*=amb;
+  #endif
+  reflectedLight.indirectDiffuse+=material.diffuseColor*uBounce*smoothstep(-2.,0.,vWPos.y);
+}`;
+
+let uid = 0;
+/** Patch any built-in three material so it takes part in the custom pipeline. */
+export function patch(m, o = {}) {
+  const id = 'p' + (o.key || uid++);
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, o.uniforms || {});
+    let v = s.vertexShader, f = s.fragmentShader;
+    v = v.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform float uTime,uWet,uNight,uRain;\n' + (o.vpars || ''));
+    if (o.vNormal) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + o.vNormal);
+    v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vBegin || ''));
+    v = v.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 wp=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+      wp=instanceMatrix*wp;
+      #endif
+      vWPos=(modelMatrix*wp).xyz; }\n` + (o.vEnd || ''));
+    const std = f.includes('#include <lights_fragment_begin>');
+    f = f.replace('#include <common>', `#include <common>\n${o.dyn ? '#define DYN\n' : ''}${o.defs || ''}\n` + PARS);
+    const hook = (inc, code) => { if (code) f = f.replace(`#include <${inc}>`, `#include <${inc}>\n${code}`); };
+    hook(std ? 'shadowmap_pars_fragment' : 'fog_pars_fragment', o.fpars);
+    hook('color_fragment', o.map); hook('metalnessmap_fragment', o.rough); hook('normal_fragment_maps', o.normal); hook('emissivemap_fragment', o.emis);
+    if (std) {
+      f = f.replace('#include <lights_fragment_begin>', LIGHTS_BEGIN).replace('#include <lights_fragment_end>', LIGHTS_END);
+      if (o.dyn) f = f.replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>\n' + DYNRAD).replace('#include <lights_fragment_maps>', MAPS_DYN);
+    }
+    if (o.post) f = f.replace('#include <opaque_fragment>', o.post + '\n#include <opaque_fragment>');
+    const aux = (m.transparent || !std) ? 'gAux=vec4(0.);' : `gAux=vec4(normal.xy*.5+.5,roughnessFactor,${o.refl || '0.'});`;
+    f = f.replace('#include <fog_fragment>', `${o.nofog ? '' : 'gl_FragColor.rgb=applyFog(gl_FragColor.rgb,vWPos);'}\n${aux}`);
+    s.vertexShader = v; s.fragmentShader = f;
+    if (o.onShader) o.onShader(s);
+  };
+  m.customProgramCacheKey = () => id;
+  return m;
+}
+
+/* ---------- clustered lights ---------- */
+const counts = new Uint8Array(GRID_N * GRID_N);
+let n = 0;
+export const LightGrid = {
+  begin(cx, cz) {
+    n = 0; counts.fill(0); gridData.fill(-1);
+    U.uGridO.value.set((Math.floor(cx / GRID_S) - GRID_N / 2) * GRID_S, (Math.floor(cz / GRID_S) - GRID_N / 2) * GRID_S);
+  },
+  /** Add a point light, or a spot when cosOuter > -1. Earlier additions win when a cell is full. */
+  add(x, y, z, radius, r, g, b, dx = 0, dy = -1, dz = 0, cosOuter = -2, cosInner = -2) {
+    if (n >= MAX_LIGHTS) return;
+    const ox = U.uGridO.value.x, oz = U.uGridO.value.y;
+    let bx = x, bz = z, br = radius;
+    if (cosOuter > 0) { const k = radius * 0.5; bx += dx * k; bz += dz * k; br = k * 1.15; }
+    const x0 = Math.max(0, Math.floor((bx - br - ox) / GRID_S)), x1 = Math.min(GRID_N - 1, Math.floor((bx + br - ox) / GRID_S));
+    const z0 = Math.max(0, Math.floor((bz - br - oz) / GRID_S)), z1 = Math.min(GRID_N - 1, Math.floor((bz + br - oz) / GRID_S));
+    if (x1 < x0 || z1 < z0) return;
+    let used = false;
+    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
+      const c = j * GRID_N + i, k = counts[c]; if (k >= 8) continue;
+      const px = Math.max(ox + i * GRID_S, Math.min(bx, ox + (i + 1) * GRID_S)) - bx, pz = Math.max(oz + j * GRID_S, Math.min(bz, oz + (j + 1) * GRID_S)) - bz;
+      if (px * px + pz * pz > br * br) continue;
+      gridData[c * 8 + k] = n; counts[c] = k + 1; used = true;
+    }
+    if (!used) return;
+    const o = n * 4, W = MAX_LIGHTS * 4;
+    lightData[o] = x; lightData[o + 1] = y; lightData[o + 2] = z; lightData[o + 3] = radius;
+    lightData[W + o] = r; lightData[W + o + 1] = g; lightData[W + o + 2] = b; lightData[W + o + 3] = cosOuter;
+    lightData[2 * W + o] = dx; lightData[2 * W + o + 1] = dy; lightData[2 * W + o + 2] = dz; lightData[2 * W + o + 3] = cosInner;
+    n++;
+  },
+  end() { lightTex.needsUpdate = true; gridTex.needsUpdate = true; return n; },
+};
+
+/* ---------- full-screen pass helper ---------- */
+const tri = new THREE.BufferGeometry();
+tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+const fsCam = new THREE.Camera(), fsMesh = new THREE.Mesh(tri), fsScene = new THREE.Scene();
+fsMesh.frustumCulled = false; fsScene.add(fsMesh);
+export function fsMaterial(frag, uniforms, defines = {}) {
+  return new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, defines,
+    vertexShader: 'in vec3 position; out vec2 uv; void main(){uv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: 'precision highp float; precision highp int; precision highp sampler2DArray; in vec2 uv; layout(location=0) out highp vec4 O;\n' + frag,
+  });
+}
+export function fsRender(renderer, mat, target, layer) {
+  fsMesh.material = mat; renderer.setRenderTarget(target, layer || 0); renderer.render(fsScene, fsCam);
+}
