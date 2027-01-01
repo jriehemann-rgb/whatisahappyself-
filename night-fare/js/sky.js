@@ -64,6 +64,8 @@ export class Sky {
     for (const l of [this.near, this.far]) { l.shadow.map?.dispose(); l.shadow.map = null; l.shadow.needsUpdate = true; }
     this.farEvery = q.shadow >= 2048 ? 6 : 14;
   }
+  /** rain on or off; the streets stay wet either way */
+  setRain(on, instant) { to.rain = on ? 1 : 0; if (instant) env.rain = to.rain; }
   setWeather(w, instant) {
     const p = WEATHER[w] || WEATHER.rain; env.weather = w; Object.assign(to, p); if (!instant) { this.shift = 1; this.from = env.time; let d = to.time - env.time; if (d < -12) d += 24; if (d > 12) d -= 24; this.span = d; return; } this.shift = 0;
     Object.assign(env, p); env.lightning = 0; this.lk = -9; this.at.fresh = true; this.envAge = 1e9; this.key = -99;
@@ -77,7 +79,7 @@ export class Sky {
   update(dt, focus, fwd) {
     env.time = (env.time + env.flow * dt / 3600 + 24) % 24;
     const fast = this.shift > 0; if (fast) { this.shift = Math.max(0, this.shift - dt / 7); env.time = (this.from + this.span * ss(0, 1, 1 - this.shift) + 24) % 24; }
-    const k = 1 - Math.exp(-dt / (fast ? 1.5 : 9)); for (const q of EASE) env[q] += (to[q] - env[q]) * k; env.wet += (to.wet - env.wet) * (1 - Math.exp(-dt / (to.wet > env.wet ? (fast ? 3 : 12) : fast ? 4 : 45)));
+    const k = 1 - Math.exp(-dt / (fast ? 1.5 : 9)); for (const q of EASE) env[q] += (to[q] - env[q]) * (q === 'rain' ? 1 - Math.exp(-dt / 1.1) : k); env.wet += (to.wet - env.wet) * (1 - Math.exp(-dt / (to.wet > env.wet ? (fast ? 3 : 12) : fast ? 4 : 45)));
     // sun path: rises in the east (+x), culminates south (+z), sets along the cross streets (Manhattanhenge)
     const a = (env.time - 6) / 12.9 * Math.PI, sd = su.uTrueSun.value.set(Math.cos(a), Math.sin(a) * .86, Math.max(.12, Math.sin(a)) * .5 + .02).normalize();
     const e = env.elev = sd.y; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].e < e) i++;

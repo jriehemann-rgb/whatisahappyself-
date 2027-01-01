@@ -17,6 +17,7 @@ Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 ö
 | W A S D / Pfeile | Gas, Bremse, Lenken (Automatik, im Stand rückwärts mit S) |
 | Leertaste | Handbremse |
 | C | Kamera: innen, außen, außen weiter weg |
+| V | Regen an oder aus (die Straße bleibt nass) |
 | N | Radiosender (zu Beginn läuft Jazz, danach der zuletzt gewählte) |
 | H | Hupe |
 | T | Zurück auf die Straße |
@@ -44,6 +45,18 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 | `js/sky.js`, `js/atmos.js` | Regennacht: Atmosphäre und Wolken |
 | `js/detail.js` | Fassadenrelief, Dachaufbauten, ferne Skyline |
 | `js/audio.js`, `js/radio.js` | Motor, Umgebung, sechs Radiosender: Hip-Hop, Block Party, Late Night, Jazz, Soul, Disco |
+
+## Leistung
+
+Was Rechenzeit spart, ohne das Bild zu verändern:
+
+- Gezeichnet wird nur, was die jeweilige Ansicht sieht (Frontscheibe, jeder Spiegel, jede Seite der Lackspiegelung einzeln). Vor dem Hauptbild läuft ein reiner Tiefendurchgang, damit verdeckte Fassaden nie berechnet werden.
+- Spiegel werden so fein gezeichnet, wie sie auf dem Bildschirm erscheinen (mit Faktor 1,5 als Reserve), nicht feiner.
+- Neue Häuserblöcke entstehen in kleinen Schritten mit einem Zeitbudget von etwa 2 ms je Bild, ein Haus nach dem anderen; die Arbeitsspeicher dafür werden wiederverwendet. Die ferne Skyline wird Stück für Stück zur Grafikkarte geschickt und dann auf einmal getauscht.
+- Lampen, die eine Fläche von hinten treffen, und Mondlicht unter der Sichtbarkeitsgrenze werden übersprungen. Rauschen kommt aus einer Tabelle statt aus Rechenschritten.
+- Die Physik rechnet in festen Schritten, das Bild läuft im Takt des Bildschirms (60, 120 Hz oder mehr).
+
+Engpass bleibt die Grafikkarte: Der größte Teil der Zeit steckt im Hauptbild, dort vor allem in Fassaden und nasser Straße.
 
 ## Lizenzen
 

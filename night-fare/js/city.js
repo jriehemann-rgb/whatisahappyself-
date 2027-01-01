@@ -11,6 +11,10 @@ import { PITCH, ave, street, blockRect, district, hash, rng, mod, nearAve, nearS
 
 /* ---------- geometry builder ---------- */
 class Geo {
+  /** the large work arrays are used again for the next block instead of leaving them to the garbage collector */
+  static take() { const g = Geo.pool.pop() || new Geo(); g.n = 0; g.idx.length = 0; g.st(ST.PLAIN); g.c(.5, .5, .5); return g; }
+  free() { if (Geo.pool.length < 6) Geo.pool.push(this); }
+  static pool = [];
   constructor() { this.n = 0; this.cap = 4096; this.alloc(); this.idx = []; this.st(ST.PLAIN); this.c(.5, .5, .5); }
   alloc() { const c = this.cap, o = this; const g = (k, T, s) => { const a = new T(c * s); if (o[k]) a.set(o[k]); o[k] = a; }; g('P', Float32Array, 3); g('N', Int8Array, 4); g('UV', Float32Array, 2); g('C', Uint8Array, 4); g('M', Uint8Array, 4); }
   st(s, seed = 0, rough = .8, metal = 0) { this.s0 = s; this.s1 = seed * 255; this.s2 = rough * 255; this.s3 = metal * 255; return this; }
@@ -203,29 +207,30 @@ function roadCell(i, s, q) {
 }
 const mkC = () => ({ lights: [], leds: [], pole: [], solid: [], trees: [], vents: [], props: [], dress: [], box: [], park: [] });
 
-function farCell(i, s) {
-  const g = new Geo(), C = mkC(), B = blockRect(i, s);
+/** blocks are built in small steps (one house at a time), so that none of them holds up a picture */
+function* farCell(i, s) {
+  const g = Geo.take(), C = mkC(), B = blockRect(i, s);
   if (i === 9) { riverCell(g, s, C, false); return { g, C }; }
   if (i === -1) { hudsonCell(g, s, C); return { g, C }; }
-  const L = lots(B, false); g.st(ST.WALK).c(.5, .5, .5); g.top(B.x0, B.x1, B.z0, B.z1, .15); if (B.park) { g.st(ST.GRASS).c(.1, .2, .05); g.top(B.x0 + 4, B.x1 - 4, B.z0 - B.t.hw * 0 + 4, B.z1 - 4, .2); } const R = rng(hash(i, s, 9)); for (const b of L) building(g, b, false, C, R); return { g, C };
+  const L = lots(B, false); g.st(ST.WALK).c(.5, .5, .5); g.top(B.x0, B.x1, B.z0, B.z1, .15); if (B.park) { g.st(ST.GRASS).c(.1, .2, .05); g.top(B.x0 + 4, B.x1 - 4, B.z0 - B.t.hw * 0 + 4, B.z1 - 4, .2); } const R = rng(hash(i, s, 9)); for (const b of L) { building(g, b, false, C, R); yield; } return { g, C };
 }
 /** only what rises above the roofs nearby, for the skyline mesh */
 /** the tall ones again for the far skyline, without their street level: that belongs to the blocks nearby */
 function skyCell(i, s, g) { const B = blockRect(i, s), R = rng(hash(i, s, 9)), C = mkC(); if (i === 6 && s === 8 || i === 8 && s === 0) return; for (const b of lots(B, false)) { const n = g.n, k = g.idx.length; building(g, b, false, C, R, true); if (b.h < 58) { g.n = n; g.idx.length = k; } } }
-function nearCell(i, s) {
-  const g = new Geo(), C = mkC(), B = blockRect(i, s), a = ave(i), t = street(s), u = street(s + 1); C.gd = new Geo();
+function* nearCell(i, s) {
+  const g = Geo.take(), C = mkC(), B = blockRect(i, s), a = ave(i), t = street(s), u = street(s + 1); C.gd = Geo.take();
   if (i >= 0) signals(g, a, t, C);
   if (i === -1) { hudsonCell(g, s, C, true); return { g, C }; }
   if (i === 9) { riverCell(g, s, C, true); return { g, C }; }
   const L = lots(B, true), R = rng(hash(i, s, 9)), { x0, x1, z0, z1, d } = B, E = rng(hash(i, s, 123)); C.B = B; C.d = d;
   g.st(ST.WALK).c(.5, .5, .5); g.top(x0, x1, z0, z1, .15); g.st(ST.PLAIN, 0, .8).c(.27, .265, .255); for (let k = 0; k < 4; k++) g.wall(k, x0, x1, z0, z1, 0, .15, 0, 0, k < 2 ? z1 - z0 : x1 - x0, .15);
   const cw = .17, cy = .153; for (const [a0, a1, b0, b1] of [[x0, x1, z0, z0 + cw], [x0, x1, z1 - cw, z1], [x0, x0 + cw, z0, z1], [x1 - cw, x1, z0, z1]]) g.top(a0, a1, b0, b1, cy); // granite kerb
-  for (const b of L) { b.d2 = d === 'ts' || (d === 'vil' && E() < .3); building(g, b, true, C, R); C.box.push([(b.x0 + b.x1) / 2, 15, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, 15.2, (b.z1 - b.z0) / 2]); }
+  for (const b of L) { b.d2 = d === 'ts' || (d === 'vil' && E() < .3); building(g, b, true, C, R); C.box.push([(b.x0 + b.x1) / 2, 15, (b.z0 + b.z1) / 2, (b.x1 - b.x0) / 2, 15.2, (b.z1 - b.z0) / 2]); yield; }
   const old = d === 'soho' || d === 'vil' || d === 'upper' || d === 'bk' || d === 'har';
   // lamps and trees along all four kerbs, furniture at the corners
   const side = (len, at, nx, nz, rd, isA) => { const n = Math.max(1, Math.round(len / (isA ? 30 : 33))); for (let k = 0; k < n; k++) { const q = (k + .5) / n * len; lamp(g, ...at(q, .75), nx, nz, C, old && !isA || d === 'bk'); }
     const dens = { bk: .8, upper: .75, har: .5, vil: .6, soho: .12, mid: .22, ts: .05, west: .3, fin: .1 }[d]; for (let q = 9; q < len - 9; q += 8.2) { const near_ = Math.abs(mod(q / len * n, 1) - .5) * len / n < 1.6; if (near_) continue; if (isA && hash(x0 + q, z0, nx * 7 + 3) < .34) heap(C, at, q + 3.4, hash(z0 + q, x0, 5)); const e = E(); if (e < dens) { const p = at(q, .95); tree(g, p[0], p[1], E, C); g.st(ST.PLAIN, 0, 1).c(.045, .032, .022); g.top(p[0] - .65, p[0] + .65, p[1] - .65, p[1] + .65, .158); } else if (e < dens + .05) { const p = at(q, .7); C.dress.push([2, p[0], .15, p[1], Math.atan2(nx, nz), 1]); C.pole.push([...p, .18]); } else if (e < dens + .09) C.props.push(['bin', ...at(q, .8)]); else if (e < dens + .125) { for (let j = 0; j < 3; j++) C.props.push(['news', ...at(q + j * .62, .65), Math.atan2(nx, nz)]); } else if (e < dens + .15) bench(g, ...at(q, 1), Math.atan2(-nx, -nz)); else if (e < dens + .19 && isA) kiosk(g, ...at(q, .9), Math.atan2(nx, nz), E(), C); } };
-  side(z1 - z0, (q, e) => [x0 + e, z0 + q], -1, 0, a, true); side(z1 - z0, (q, e) => [x1 - e, z0 + q], 1, 0, B.b, true); side(x1 - x0, (q, e) => [x0 + q, z0 + e], 0, -1, t, false); side(x1 - x0, (q, e) => [x0 + q, z1 - e], 0, 1, u, false);
+  side(z1 - z0, (q, e) => [x0 + e, z0 + q], -1, 0, a, true); yield; side(z1 - z0, (q, e) => [x1 - e, z0 + q], 1, 0, B.b, true); yield; side(x1 - x0, (q, e) => [x0 + q, z0 + e], 0, -1, t, false); yield; side(x1 - x0, (q, e) => [x0 + q, z1 - e], 0, 1, u, false); yield;
   const city = d !== 'bk' && d !== 'har'; if (city && E() < .5) mailbox(g, x0 + .9, z0 + 6.5, Math.PI / 2); if (city && E() < .55) busStop(g, x1 - 1.3, z0 + 22, 1, 0, C, E()); if (city && E() < .4) busStop(g, x0 + 1.3, z1 - 22, -1, 0, C, E()); if (t.wide && city) subway(g, x0 + 8, z0 + 1.6, 0, -1, C); if (u.wide && city) subway(g, x1 - 9, z1 - 1.6, 0, 1, C); if (city && E() < .35) cart(g, x1 - 1.6, z1 - 9, Math.PI / 2, C); C.props.push(['bin', x0 + .8, z0 + 4], ['bin', x1 - .8, z1 - 4]);
   if (B.park) park(g, B, E, C); if (B.plaza) plaza(g, B, E, C);
   // steam in the roadway
@@ -295,13 +300,13 @@ export class City {
     for (const [key, c] of this.cells) if (!want.has(key)) { this.drop(c, 'near'); this.drop(c, 'det'); this.drop(c, 'far'); this.drop(c, 'road'); this.cells.delete(key); }
     for (const [d, i, s] of ids) { const c = this.cells.get(i + ',' + s); if (!c) continue;
       if (!c.road && i >= 0) { c.road = this.mesh(roadCell(i, s), this.rmat, i === 8); yield; }
-      if (d < this.nearR) { if (!c.near) { const { g, C } = nearCell(i, s); c.near = this.mesh(g.build(), this.mat, true); this.hull(c.near); if (C.gd?.n) { c.det = this.mesh(C.gd.build(), this.mat, false); c.det.layers.set(1); c.det.visible = d < 150; } C.gd = null; c.C = C; c.near.position.y = 0; if (c.far) c.far.visible = false; this.dirty = true; if (i === -1 && !c.far) { const f = farCell(i, s); c.far = this.mesh(f.g.build(), this.mat, false); } if (i === -1) c.far.visible = true; yield; } }
-      else { if (c.near && d > this.nearR + 40) { this.drop(c, 'near'); this.drop(c, 'det'); c.C = c.Cf; this.dirty = true; } if (!c.far) { const { g, C } = farCell(i, s); c.far = this.mesh(g.build(), this.mat, true); c.Cf = C; if (!c.near) c.C = C; yield; } if (!c.near) c.far.visible = true; } }
+      if (d < this.nearR) { if (!c.near) { const { g, C } = yield* nearCell(i, s); yield; const gn = g.build(); g.free(); yield; const gd = C.gd?.n ? C.gd.build() : null; C.gd?.free(); C.gd = null; yield; c.near = this.mesh(gn, this.mat, true); this.hull(c.near); if (gd) { c.det = this.mesh(gd, this.mat, false); c.det.layers.set(1); c.det.visible = d < 150; } c.C = C; c.near.position.y = 0; if (c.far) c.far.visible = false; this.dirty = true; if (i === -1 && !c.far) { const f = yield* farCell(i, s); c.far = this.mesh(f.g.build(), this.mat, false); f.g.free(); } if (i === -1) c.far.visible = true; yield; } }
+      else { if (c.near && d > this.nearR + 40) { this.drop(c, 'near'); this.drop(c, 'det'); c.C = c.Cf; this.dirty = true; } if (!c.far) { const { g, C } = yield* farCell(i, s); c.far = this.mesh(g.build(), this.mat, true); g.free(); c.Cf = C; if (!c.near) c.C = C; yield; } if (!c.near) c.far.visible = true; } }
   }
   drop(c, k) { const m = c[k]; if (!m) return; this.group.remove(m); m.geometry.dispose(); c[k] = null; if (k === 'near' && c.phys) { this.phys.dropCell(c); } }
   loadAll(px, pz) { this.sky.update(pz, true); for (const _ of this.plan(px, pz)); this.sync(px, pz); this.px = px; this.pz = pz; }
   *loadSteps(px, pz) { this.sky.update(pz, true); yield; yield* this.plan(px, pz); this.px = px; this.pz = pz; this.it = null; }
-  update(px, pz, budget = 3) {
+  update(px, pz, budget = 2) {
     if (!this.it && (this.px === undefined || Math.hypot(px - this.px, pz - this.pz) > 22)) { this.it = this.plan(px, pz); this.px = px; this.pz = pz; }
     this.sky.update(pz); if (this.it) { const t = performance.now(); while (performance.now() - t < budget) if (this.it.next().done) { this.it = null; break; } }
     if (this.dirty || this.lastSync === undefined || Math.hypot(px - this.lastSync, pz - this.lastSz) > 15) this.sync(px, pz);

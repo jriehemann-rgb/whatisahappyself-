@@ -71,7 +71,7 @@ void main(){ vec2 P=gl_FragCoord.xy/uSize*2.-1.; float r=length(P); if(r>1.01){ 
 
 const V = 'out vec2 u; void main(){ u=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.); gl_Position=vec4(u*2.-1.,0.,1.); }';
 const mk = (f, uniforms, defines = {}) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float; ' + V, fragmentShader: 'precision highp float; precision highp int; in vec2 u; out vec4 o; ' + f, uniforms, defines, depthTest: false, depthWrite: false });
-const LV = { low: [512, 8, 30, 48], medium: [768, 6, 44, 64], high: [1024, 6, 60, 96], ultra: [1536, 6, 76, 128], cinema: [1536, 6, 88, 128] };
+const LV = { low: [512, 8, 30, 48], medium: [768, 6, 44, 64], high: [1024, 8, 60, 96], ultra: [1536, 12, 76, 128], cinema: [1536, 12, 88, 128] };
 
 export class Atmosphere {
   constructor(r) {

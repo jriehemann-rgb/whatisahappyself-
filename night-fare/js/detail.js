@@ -74,9 +74,14 @@ export function landmarks(g) {
 /** everything tall beyond the streamed cells: one mesh, rebuilt in slices as the cab travels */
 export class Skyline {
   constructor(city, farCell, Geo) { this.city = city; this.far = farCell; this.Geo = Geo; this.s = null; this.mat = null; }
-  *build(s0, R) { let g = new this.Geo(); const L = [g]; landmarks(g); for (let s = s0 - R; s <= s0 + R; s++) { if ((s - s0 + R) % 5 === 0) L.push(g = new this.Geo()); for (let i = 0; i < 9; i++) this.far(i, s, g); yield; } return L; }
-  set(L, s0) { for (const m of this.mesh || []) { this.city.group.remove(m); m.geometry.dispose(); } this.mesh = L.filter(g => g.n).map(g => { const m = new THREE.Mesh(g.build(), this.mat); m.matrixAutoUpdate = false; m.renderOrder = 2; m.layers.set(1); this.city.group.add(m); return m; }); this.s = s0; }
+  *build(s0, R) {
+    const L = []; let g = this.Geo.take(); landmarks(g); const done = () => { if (g.n) { const m = new THREE.Mesh(g.build(), this.mat); m.matrixAutoUpdate = false; m.renderOrder = 2; m.layers.set(1); L.push(m); } g.free(); };
+    for (let s = s0 - R; s <= s0 + R; s++) { if ((s - s0 + R) % 5 === 0) { done(); yield; g = this.Geo.take(); } for (let i = 0; i < 9; i++) { this.far(i, s, g); yield; } } done(); yield;
+    // hand the pieces to the graphics card one by one, still undrawn; then swap old for new in one go
+    if (this.mesh) for (const m of L) { const n = m.geometry.index.count; m.geometry.setDrawRange(0, 0); m.frustumCulled = false; this.city.group.add(m); yield 1; m.geometry.setDrawRange(0, n); this.city.group.remove(m); m.frustumCulled = true; } return L;
+  }
+  set(L, s0) { for (const m of this.mesh || []) { this.city.group.remove(m); m.geometry.dispose(); } for (const m of L) { m.material = this.mat; this.city.group.add(m); } this.mesh = L; this.s = s0; }
   material(m, R) { this.mat?.dispose(); this.mat = m; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 8; this.R = R; for (const o of this.mesh || []) o.material = m; }
-  update(pz, now) { const s0 = nearStreet(pz); if (now || this.s === null) { if (this.s !== null && Math.abs(s0 - this.s) < 7) return; const it = this.build(s0, this.R); let r; while (!(r = it.next()).done); this.it = null; return this.set(r.value, s0); } if (!this.it && Math.abs(s0 - this.s) > 9) { this.it = this.build(s0, this.R); this.at = s0; } if (this.it) { const r = this.it.next(); if (r.done) { this.it = null; this.set(r.value, this.at); } } }
+  update(pz, now) { const s0 = nearStreet(pz); if (now || this.s === null) { if (this.s !== null && Math.abs(s0 - this.s) < 7) return; const it = this.build(s0, this.R); let r; while (!(r = it.next()).done); this.it = null; return this.set(r.value, s0); } if (!this.it && Math.abs(s0 - this.s) > 9) { this.it = this.build(s0, this.R); this.at = s0; } if (this.it) { const t = performance.now(); let r; do r = this.it.next(); while (!r.done && !r.value && performance.now() - t < 1); if (r.done) { this.it = null; this.set(r.value, this.at); } } }
 }
 void rng;

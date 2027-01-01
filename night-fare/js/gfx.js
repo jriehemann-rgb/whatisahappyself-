@@ -7,13 +7,21 @@ const lightData = new Float32Array(MAX_LIGHTS * 3 * 4), gridData = new Float32Ar
 const ftex = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
 const lightTex = ftex(lightData, MAX_LIGHTS, 3), gridTex = ftex(gridData, GRID_N * 2, GRID_N);
 
+/** value noise by table: a texel holds the random values of the four corners of its cell, so one fetch replaces four hashes. The road alone asks for fifty of them per pixel */
+const noiseTex = (() => {
+  const N = 256, h = new Float32Array(N * N), d = new Uint8Array(N * N * 4), fr = x => x - Math.floor(x);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = fr(x * .1031), b = fr(y * .1031), c = a; const k = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += k; b += k; c += k; h[y * N + x] = fr((a + b) * c); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = (y * N + x) * 4, X = (x + 1) % N, Y = (y + 1) % N; d[o] = h[y * N + x] * 255; d[o + 1] = h[y * N + X] * 255; d[o + 2] = h[Y * N + x] * 255; d[o + 3] = h[Y * N + X] * 255; }
+  const t = new THREE.DataTexture(d, N, N); t.needsUpdate = true; return t;
+})();
+
 /** Uniforms shared by reference across every material in the game. */
 export const U = {
   uTime: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uFogCol: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() },
   uFogD: { value: 0.0006 }, uCanyon: { value: 0.55 }, uBounce: { value: new THREE.Color() },
   uLights: { value: lightTex }, uGrid: { value: gridTex }, uGridO: { value: new THREE.Vector2() },
-  uCloudSh: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeI: { value: 1 }, uMaxL: { value: 8 }, uSig: { value: 0 }, uInterior: { value: 1 },
+  uNz: { value: noiseTex }, uCloudSh: { value: new THREE.Vector4() }, uCube: { value: null }, uCubeI: { value: 1 }, uMaxL: { value: 8 }, uSig: { value: 0 }, uInterior: { value: 1 },
 };
 
 export const NOISE = /* glsl */`
@@ -30,7 +38,8 @@ varying vec3 vWPos;
 uniform float uTime,uWet,uRain,uNight,uFogD,uCanyon,uCubeI,uSig,uInterior; uniform int uMaxL;
 uniform vec4 uCloudSh; uniform vec3 uSunDir,uFogCol,uFogSun,uBounce; uniform vec2 uGridO;
 uniform highp sampler2D uLights,uGrid; uniform samplerCube uCube;
-${NOISE}
+uniform sampler2D uNz;
+${NOISE.replace(/float vn\(.*\n/, 'float vn(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec4 h=texelFetch(uNz,ivec2(i)&255,0);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}\n')}
 vec3 applyFog(vec3 c,vec3 wp){
   vec3 d=wp-cameraPosition; float L=length(d); d/=max(L,1e-3);
   float h=max(wp.y+cameraPosition.y,0.)*.5; float k=uFogD*exp(-h*.0065);
@@ -43,6 +52,7 @@ vec3 applyFog(vec3 c,vec3 wp){
 const DIRLIGHT = /* glsl */`
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
 { DirectionalLight dl=directionalLights[0]; getDirectionalLightInfo(dl,directLight);
+  if(max(dl.color.r,max(dl.color.g,dl.color.b))>.008){ // behind thick cloud the moon adds nothing anyone could see: no shadow lookups, no shading
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
   if(receiveShadow){
     vec3 a=abs(vDirectionalShadowCoord[0].xyz*2.-1.); float m=max(max(a.x,a.y),a.z); float s=1.;
@@ -55,6 +65,7 @@ const DIRLIGHT = /* glsl */`
   if(uCloudSh.z>.01){ vec2 cs=(vWPos.xz+uSunDir.xz/max(uSunDir.y,.15)*900.+uCloudSh.xy)/620.; directLight.color*=1.-uCloudSh.z*smoothstep(.46,.66,vn(cs)*.7+vn(cs*2.7+5.)*.3); }
   directLight.color*=smoothstep(-1.2,-.1,vWPos.y);
   RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+  }
 }
 #endif
 #if defined( RE_Direct ) && !defined( NO_CLUSTER )
@@ -70,7 +81,13 @@ const DIRLIGHT = /* glsl */`
       vec3 ld=lv*inversesqrt(d2);
       if(l1.w>-1.) att*=smoothstep(l1.w,l2.w,dot(-ld,l2.xyz));
       if(att<1e-4)continue;
-      directLight.direction=normalize((viewMatrix*vec4(ld,0.)).xyz); directLight.color=l1.rgb*att; directLight.visible=true;
+      directLight.direction=normalize((viewMatrix*vec4(ld,0.)).xyz);
+      #ifdef USE_CLEARCOAT
+      if(max(dot(geometryNormal,directLight.direction),dot(geometryClearcoatNormal,directLight.direction))<=0.)continue;
+      #else
+      if(dot(geometryNormal,directLight.direction)<=0.)continue; // shines on the back
+      #endif
+      directLight.color=l1.rgb*att; directLight.visible=true;
       RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
     }
   }
