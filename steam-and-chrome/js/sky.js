@@ -13,7 +13,7 @@ const KEYS = [
   { e: 0.75, z: C(.10, .26, .62), h: C(.60, .74, .92), s: C(1, .94, .84), i: 6.6, x: .92, env: 1.15 },
 ];
 
-export const env = { time: 17.9, flow: 0, wet: 0, rain: 0, cloud: .25, tWet: 0, tRain: 0, tCloud: .25, exposure: 1, elev: 0, lightning: 0, weather: 'clear', dynamic: false, nextWx: 90, puddle: 0 };
+export const env = { time: 17.9, flow: 0, wet: 0, rain: 0, cloud: .25, tWet: 0, tRain: 0, tCloud: .25, exposure: 1, elev: 0, lightning: 0, weather: 'clear', puddle: 0 };
 export const WEATHER = { clear: { cloud: .22, rain: 0, wet: 0 }, cloudy: { cloud: .78, rain: 0, wet: 0 }, rain: { cloud: 1, rain: 1, wet: 1 }, damp: { cloud: .5, rain: 0, wet: .8 } };
 
 const su = { uZen: { value: C(0, 0, 0) }, uHor: { value: C(0, 0, 0) }, uSunC: { value: C(0, 0, 0) }, uCloud: { value: 0 }, uTrueSun: { value: new THREE.Vector3() }, uElev: { value: 0 }, uTime: U.uTime, uBoost: { value: 1 } };
@@ -71,7 +71,6 @@ export class Sky {
   }
   update(dt, focus, fwd) {
     env.time = (env.time + env.flow * dt / 3600 + 24) % 24;
-    if (env.dynamic && (env.nextWx -= dt) < 0) { env.nextWx = 70 + Math.random() * 90; this.setWeather(['clear', 'cloudy', 'rain', 'damp', 'clear', 'rain'][Math.random() * 6 | 0]); }
     const k = 1 - Math.exp(-dt / 9); env.cloud += (env.tCloud - env.cloud) * k; env.rain += (env.tRain - env.rain) * k;
     env.wet += (env.tWet - env.wet) * (1 - Math.exp(-dt / (env.tWet > env.wet ? 12 : 45)));
     // sun path: rises in the east (+x), culminates south (+z), sets along the cross streets (Manhattanhenge)

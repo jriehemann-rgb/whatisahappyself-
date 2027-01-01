@@ -1,6 +1,6 @@
 # Steam & Chrome
 
-Fahrspiel im Browser: ein klassisches New Yorker Taxi, eine verregnete Nacht, eine Fahrt auf Zeit. Dazu freies Fahren, Zeitrennen, Verkehrs-Challenge und Checkpoint-Rennen.
+Taxispiel im Browser: ein klassisches New Yorker Taxi, eine verregnete Nacht. Fahrgast abholen, ans Ziel bringen, die Uhr läuft. Eine Einzelfahrt, eine Nachtschicht mit fünf Fahrten oder endlos.
 
 ## Starten
 
@@ -31,9 +31,9 @@ Gamepads mit Standardbelegung funktionieren ebenfalls. Außerhalb des Vollbilds 
 | Datei | Inhalt |
 | --- | --- |
 | `js/main.js` | Start, Ablauf, Eingabe, Kamera, Hauptschleife |
-| `js/modes.js`, `js/nav.js`, `js/ui.js` | Spielmodi, Navigation, Menüs und HUD |
-| `js/physics.js` | Fahrphysik beider Autos auf Rapier |
-| `js/cab.js`, `js/car.js`, `js/vehicles.js` | Taxi, Sportwagen, Verkehrsfahrzeuge |
+| `js/game.js`, `js/nav.js`, `js/ui.js` | Taxischicht, Navigation, Menüs und HUD |
+| `js/physics.js` | Fahrphysik auf Rapier |
+| `js/cab.js`, `js/vehicles.js` | Taxi, Verkehrsfahrzeuge |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |
 | `js/layout.js`, `js/city.js`, `js/citymat.js`, `js/textures.js` | Straßennetz, Stadt, Materialien |
 | `js/gfx.js`, `js/post.js`, `js/sky.js`, `js/fx.js` | Licht, Nachbearbeitung, Himmel und Wetter, Partikel |
@@ -41,7 +41,6 @@ Gamepads mit Standardbelegung funktionieren ebenfalls. Außerhalb des Vollbilds 
 
 ## Lizenzen
 
-- Sportwagen: „Car Concept“, © 2022 Darmstadt Graphics Group GmbH / Eric Chadwick, nach einem CC0-Entwurf von Unity Fan, aus den Khronos glTF Sample Assets, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), bearbeitet.
-- three.js (MIT), Rapier (Apache 2.0), meshoptimizer (MIT).
+- three.js (MIT), Rapier (Apache 2.0).
 - Barlow Condensed und Overpass (SIL Open Font License 1.1).
 - Die Radiomusik ist für dieses Spiel geschrieben und wird im Browser erzeugt. Alle gezeigten Marken sind erfunden.

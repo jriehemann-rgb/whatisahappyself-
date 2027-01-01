@@ -116,6 +116,3 @@ export function puffTexture() {
   for (let i = 0; i < 60; i++) { const a = R() * 6.28, d = R() * 34, r = 12 + R() * 20, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.11)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }
   return tex(c);
 }
-export function plateTexture() {
-  const [c, g] = canvas(512, 256); g.fillStyle = '#f3c012'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#10214a'; g.fillRect(0, 0, 512, 46); g.fillRect(0, 222, 512, 34); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('', 0, 0); fit(g, 'STM·CHR', 256, 140, 440, 150, '700 $px "Barlow Condensed"'); g.fillStyle = '#f3c012'; fit(g, 'NEW YORK', 256, 25, 300, 36, '700 $px "Overpass"'); return tex(c);
-}
