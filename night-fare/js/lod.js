@@ -14,3 +14,16 @@ export function simplify(g, cell, mat = 'aMat') {
 const who = c => Math.abs(c.fov) === 90 ? 2 : c.far < 1000 ? 1 : 0;
 /** n(view) gives the instance count for each view, s(far) for the near and the far shadow map */
 export function counts(m, n, s) { m.onBeforeRender = (r, sc, c) => { m.count = n(who(c)); }; m.onBeforeShadow = (r, o, c, sc) => { m.count = s(sc.right > 100); }; return m; }
+
+const FR = new THREE.Frustum(), FM = new THREE.Matrix4(), SP = new THREE.Sphere();
+/** the picture about to be drawn: sees(x, y, z, radius) says whether anything there can be on it */
+export function aim(cam) { cam.updateMatrixWorld(); FR.setFromProjectionMatrix(FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); return (x, y, z, r) => { SP.center.set(x, y, z); SP.radius = r; return FR.intersectsSphere(SP); }; }
+/** moves the instances in sight to the front of the buffers and returns how many there are; the rest stays available for the other views */
+export function front(me, n, attrs, sees, r, up = 1) {
+  const A = me.instanceMatrix.array; let k = 0, moved = false;
+  for (let i = 0; i < n; i++) { const o = i * 16; if (!sees(A[o + 12], A[o + 13] + up, A[o + 14], r)) continue; if (i !== k) { moved = true; swap(A, 16, i, k); for (const a of attrs) swap(a.array, a.itemSize, i, k); } k++; }
+  if (moved) { me.instanceMatrix.needsUpdate = true; for (const a of attrs) a.needsUpdate = true; } return k;
+}
+function swap(A, s, i, k) { for (let j = 0; j < s; j++) { const t = A[i * s + j]; A[i * s + j] = A[k * s + j]; A[k * s + j] = t; } }
+/** nearest first, whatever the material: what stands behind something is then rejected before it is shaded. o.zs overrides the distance */
+export const nearFirst = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.object.zs ?? a.z) - (b.object.zs ?? b.z) || a.material.id - b.material.id || a.id - b.id;

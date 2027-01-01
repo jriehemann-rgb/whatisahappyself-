@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { U, NOISE, fsMaterial, fsRender, GRID_N, GRID_S } from './gfx.js';
 
-const HF = THREE.HalfFloatType;
+const HF = THREE.HalfFloatType, LENS = .13; // how strongly the lens bends the picture
 const COMMON = /* glsl */`
 uniform sampler2D tC,tA; uniform highp sampler2D tD; uniform vec4 uPj; uniform vec2 uPx; uniform mat4 uCamW; uniform float uF;
 float vz(vec2 q){return -uPj.w/(textureLod(tD,q,0.).r*2.-1.+uPj.z);}
@@ -59,9 +59,10 @@ const UP = /* glsl */`uniform sampler2D tS,tB; uniform vec2 uPx; uniform float u
 void main(){ vec3 c=(s(0.,0.)*4.+(s(-1.,0.)+s(1.,0.)+s(0.,-1.)+s(0.,1.))*2.+s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))/16.; O=vec4(textureLod(tB,uv,0.).rgb+c*uK,1.); }`;
 /** eye adaptation: one pixel that follows the mean luminance of the picture */
 const EYE = /* glsl */`uniform sampler2D tC,tP; uniform float uExp,uDt,uCut; void main(){ float s=0.,w=0.; for(int y=0;y<9;y++)for(int x=0;x<14;x++){ vec2 p=(vec2(x,y)+.5)/vec2(14.,9.),d=p-vec2(.5,.45); float k=exp(-dot(d,d)*3.); s+=log2(max(dot(min(textureLod(tC,p,0.).rgb*uExp,vec3(6.)),vec3(.2126,.7152,.0722)),.002))*k; w+=k; } float L=exp2(s/w),T=clamp(pow(.105/L,.34),.78,1.34),P=texelFetch(tP,ivec2(0),0).r; if(!(P>.1&&P<4.)||uCut>.5)P=T; O=vec4(mix(P,T,1.-exp(-uDt*(T>P?1.1:2.6))),0.,0.,1.); }`;
-const FINAL = NOISE + /* glsl */`uniform sampler2D tE; uniform sampler2D tC,tB; uniform float uExp,uBl,uT,uNight,uVig,uCA,uFade,uFlash; uniform vec2 uRes;
+const FINAL = NOISE + /* glsl */`uniform sampler2D tE; uniform sampler2D tC,tB; uniform float uExp,uBl,uT,uNight,uVig,uCA,uLens,uFade,uFlash; uniform vec2 uRes;
 vec3 gt(vec3 x){ const float P=1.,a=1.05,m=.22,l=.4,c=1.28,b=0.; float l0=((P-m)*l)/a,S0=m+l0,S1=m+a*l0,C2=(a*P)/(P-S1),CP=-C2/P; vec3 w0=1.-smoothstep(vec3(0.),vec3(m),x),w2=step(vec3(m+l0),x),w1=1.-w0-w2; vec3 T=m*pow(x/m,vec3(c))+b,S=P-(P-S1)*exp(CP*(x-S0)),L=m+a*(x-m); return T*w0+L*w1+S*w2; }
-void main(){ vec2 d=uv-.5; float r2=dot(d,d); vec2 o=d*r2*uCA; vec3 c=vec3(textureLod(tC,uv+o,0.).r,textureLod(tC,uv,0.).g,textureLod(tC,uv-o,0.).b); c+=textureLod(tB,uv,0.).rgb*uBl; c*=uExp*texelFetch(tE,ivec2(0),0).r;
+/** a wide lens: lines bow outwards towards the rim, the corners stay where they are so nothing empty shows, and the colours part a little there */
+void main(){ vec2 d=uv-.5; float r2=dot(d,d),as=uRes.x/uRes.y,rr=(d.x*d.x*as*as+d.y*d.y)/(.25*as*as+.25); vec2 q=.5+d*(1.+uLens*rr)/(1.+uLens),o=d*r2*uCA; vec3 c=vec3(textureLod(tC,q+o,0.).r,textureLod(tC,q,0.).g,textureLod(tC,q-o,0.).b); c+=textureLod(tB,q,0.).rgb*uBl; c*=uExp*texelFetch(tE,ivec2(0),0).r;
   float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,1.07); c=mix(c,c*vec3(.93,.985,1.10),smoothstep(.35,0.,l)*.55*uNight); 
   c*=1.-uVig*smoothstep(.12,.62,r2*1.15); c=max(c,0.); vec3 t=gt(c); t=mix(t,vec3(1.)-exp(-c*1.1),.15); c=pow(clamp(t,0.,1.),vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.18);
   c+=(h21(uv*uRes+fract(uT)*97.)-.5)*.009; O=vec4(mix(c,vec3(1.),uFlash)*uFade,1.); }`;
@@ -99,7 +100,7 @@ export class Post {
       comp: M(COMP, { tAO: { value: null }, tR: { value: null }, tV: { value: null }, uAO: { value: 0 }, uR: { value: 0 }, uV: { value: 0 } }),
       mb: M(MB, { uPrev: { value: this.prev }, uCar: { value: this.opts.carInv }, uS: { value: 1 } }, { NS: q.mb || 6 }), dof: M(DOF, { uFoc: { value: 10 }, uAp: { value: 0 }, uMaxC: { value: .006 } }, { NS: q.dof || 10 }),
       down: fsMaterial(DOWN, { tS: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: 0 } }), up: fsMaterial(UP, { tS: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: .8 } }),
-      eye: fsMaterial(EYE, { tC: { value: null }, tP: { value: null }, uExp: { value: 1 }, uDt: { value: 0 }, uCut: { value: 1 } }), fin: fsMaterial(FINAL, { tE: { value: null }, tC: { value: null }, tB: { value: null }, uExp: { value: 1 }, uBl: { value: .05 }, uT: U.uTime, uNight: U.uNight, uVig: { value: .42 }, uCA: { value: .010 }, uFade: { value: 1 }, uFlash: { value: 0 }, uRes: { value: new THREE.Vector2(W, H) } }),
+      eye: fsMaterial(EYE, { tC: { value: null }, tP: { value: null }, uExp: { value: 1 }, uDt: { value: 0 }, uCut: { value: 1 } }), fin: fsMaterial(FINAL, { tE: { value: null }, tC: { value: null }, tB: { value: null }, uExp: { value: 1 }, uBl: { value: .05 }, uT: U.uTime, uNight: U.uNight, uVig: { value: .42 }, uCA: { value: .010 }, uLens: { value: LENS }, uFade: { value: 1 }, uFlash: { value: 0 }, uRes: { value: new THREE.Vector2(W, H) } }),
       fxaa: fsMaterial(FXAA, { tC: { value: null }, uPx: { value: new THREE.Vector2(1 / W, 1 / H) }, uSh: { value: .55 + 1.6 * (1 - Math.min(1, this.scale)) } }),
     };
   }
@@ -120,7 +121,7 @@ export class Post {
     this.prev.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.hadPrev = this.hasPrev; this.hasPrev = true;
     let s = src; const d = m.down.uniforms; this.mips.forEach((mp, i) => { d.tS.value = s.texture; d.uPx.value.set(1 / s.width, 1 / s.height); d.uK.value = i ? 0 : .55 / exposure; F(m.down, mp.d); s = mp.d; });
     const up = m.up.uniforms; for (let i = this.mips.length - 2; i >= 0; i--) { up.tS.value = s.texture; up.tB.value = this.mips[i].d.texture; up.uPx.value.set(1 / s.width, 1 / s.height); F(m.up, this.mips[i].u); s = this.mips[i].u; }
-    const f = m.fin.uniforms; f.tC.value = src.texture; f.tB.value = s.texture; f.uExp.value = exposure * o.expMul; f.uBl.value = .050 + U.uRain.value * .022 + U.uNight.value * .012; { const y = m.eye.uniforms; y.tC.value = src.texture; y.tP.value = this.e0.texture; y.uExp.value = exposure; y.uDt.value = dt; y.uCut.value = this.cut || !this.hadPrev ? 1 : 0; F(m.eye, this.e1); const t = this.e0; this.e0 = this.e1; this.e1 = t; this.cut = 0; f.tE.value = this.e0.texture; } f.uFade.value = o.fade; f.uFlash.value = o.flash; f.uCA.value = q.ca ? .0035 : 0;
+    const f = m.fin.uniforms; f.tC.value = src.texture; f.tB.value = s.texture; f.uExp.value = exposure * o.expMul; f.uBl.value = .050 + U.uRain.value * .022 + U.uNight.value * .012; { const y = m.eye.uniforms; y.tC.value = src.texture; y.tP.value = this.e0.texture; y.uExp.value = exposure; y.uDt.value = dt; y.uCut.value = this.cut || !this.hadPrev ? 1 : 0; F(m.eye, this.e1); const t = this.e0; this.e0 = this.e1; this.e1 = t; this.cut = 0; f.tE.value = this.e0.texture; } f.uFade.value = o.fade; f.uFlash.value = o.flash; f.uCA.value = q.ca ? .006 : 0;
     F(m.fin, this.ldr); m.fxaa.uniforms.tC.value = this.ldr.texture; F(m.fxaa, null);
   }
 }

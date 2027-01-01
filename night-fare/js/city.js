@@ -1,8 +1,9 @@
 // Streams the city around the player. Every cell (avenue i x street s) owns its road, a far mesh
 // (facades only) and, when close, a near mesh with shops, street furniture, colliders and lights.
+import { counts, front } from './lod.js';
 import * as THREE from 'three';
 import { patch, U } from './gfx.js';
-import { FACADES, SHOPS, AD_LIGHT, streetLabels } from './textures.js';
+import { FACADES, SHOPS, ROOM_OF, AD_LIGHT, streetLabels } from './textures.js';
 import { ST, RF, cityMaterial, roadMaterial, waterMaterial, leafMaterial } from './citymat.js';
 import { relief, roofscape, clutter, flag, Skyline } from './detail.js';
 import { PITCH, ave, street, blockRect, district, hash, rng, mod, nearAve, nearStreet, TUN, tunnelAt, tunnelDepth, COVER, bridgeH, RIVER0, RIVER1, HUDSON } from './layout.js';
@@ -85,7 +86,7 @@ const TINT = [[.45, .03, .03], [.02, .16, .09], [.03, .07, .2], [.05, .05, .055]
 /** open bits: 1 east(+x) 2 west 4 south(+z) 8 north */
 const BIT = [1, 2, 4, 8];
 const SHOPS_HD = Math.max(0, SHOPS.indexOf('HOT DOGS'));
-function building(g, b, near, C, R) {
+function building(g, b, near, C, R, sky = false) {
   const F = FACADES[b.st], seed = R(), gh = b.h > 60 ? 6.2 : 4.7, led = b.led, W = b.x1 - b.x0, D = b.z1 - b.z0; const nf = Math.max(1, Math.round((b.h - gh) / F.fh));
   // vertical massing with setbacks
   const tiers = []; let { x0, x1, z0, z1 } = b, f0 = 0; const setb = b.h > 55 && (b.st === 2 || b.st === 3 || b.st === 1) ? 3 : b.h > 90 ? 2 : 1;
@@ -111,12 +112,12 @@ function building(g, b, near, C, R) {
   if (b.h > 150) { g.st(ST.PLAIN, 0, .4, .8).c(.3, .3, .31); g.tube(cx, ty, cz, cx, ty + 30 + R() * 25, cz, .8, .12, 6); g.st(ST.NEON).c(1, .03, .02); g.box(cx, ty + 28, cz, .5, .5, .5); }
   if (near && b.h < 70) roofscape(C.gd, T[0], T[1], T[2], T[3], ty, b, R, C);
   // street level
-  for (let s = 0; s < 4; s++) { if (!(b.open & BIT[s])) continue; const w = s < 2 ? D : W; streetFront(g, b, s, w, gh, seed, near, C, R); if (near && !led && (b.st === 0 || b.st === 1) && b.h < 30 && s >= 2 && R() < .75 && w > 6.5) fireEscape(g, b, s, w, gh, F, nf, R); if (led) ledWall(g, b, s, w, gh, near, C, R); }
+  for (let s = 0; s < 4; s++) { if (!(b.open & BIT[s])) continue; const w = s < 2 ? D : W; { const n = g.n, k = g.idx.length; streetFront(g, b, s, w, gh, seed, near, C, R); if (sky) { g.n = n; g.idx.length = k; } } if (near && !led && (b.st === 0 || b.st === 1) && b.h < 30 && s >= 2 && R() < .75 && w > 6.5) fireEscape(g, b, s, w, gh, F, nf, R); if (led) ledWall(g, b, s, w, gh, near, C, R); }
 }
 const frame = (b, s) => s === 0 ? [b.x1, b.z1, 0, -1, 1, 0] : s === 1 ? [b.x0, b.z0, 0, 1, -1, 0] : s === 2 ? [b.x0, b.z1, 1, 0, 0, 1] : [b.x1, b.z0, -1, 0, 0, -1]; // origin, u dir, normal
 function streetFront(g, b, s, w, gh, seed, near, C, R) {
   const [ox, oz, ux, uz, nx, nz] = frame(b, s), big = b.h > 60, resid = b.st === 11 || (b.st === 0 && !b.av && R() < .35); const at = (u, d) => [ox + ux * u + nx * d, oz + uz * u + nz * d];
-  const pane = (u0, u1, y0, y1, d, st, sd, t = [.25, .25, .25], uv) => { const [x, z] = at(u0, d); g.st(st, sd).c(...t); g.f(x, y0, z, ux * (u1 - u0), 0, uz * (u1 - u0), 0, y1 - y0, 0, uv ? uv[0] : 0, uv ? uv[1] : 0, uv ? uv[2] : u1 - u0, uv ? uv[3] : y1 - y0); };
+  const pane = (u0, u1, y0, y1, d, st, sd, t = [.25, .25, .25], uv, a = .8, b = 0) => { const [x, z] = at(u0, d); g.st(st, sd, a, b).c(...t); g.f(x, y0, z, ux * (u1 - u0), 0, uz * (u1 - u0), 0, y1 - y0, 0, uv ? uv[0] : 0, uv ? uv[1] : 0, uv ? uv[2] : u1 - u0, uv ? uv[3] : y1 - y0); };
   const bx = (u0, u1, y, h, d0, d1, bot) => { const [x, z] = at((u0 + u1) / 2, (d0 + d1) / 2); g.box(x, y, z, Math.abs(ux) * (u1 - u0) + Math.abs(nx) * (d1 - d0), h, Math.abs(uz) * (u1 - u0) + Math.abs(nz) * (d1 - d0), 0, bot); };
   const [mx, mz] = at(w / 2, 2.4);
   if (resid) { // stoop, raised ground floor
@@ -129,10 +130,10 @@ function streetFront(g, b, s, w, gh, seed, near, C, R) {
   g.st(ST.PLAIN, 0, .8).c(b.t[0] * .8, b.t[1] * .76, b.t[2] * .7); bx(0, w, gh - .42, .42, -.3, .28, true); // cornice line over the shops
   const n = Math.max(1, Math.round(w / (lob ? 9 : 6.2))), q = w / n;
   for (let i = 0; i < n; i++) {
-    const a = i * q, e = a + q, sd = hash(b.x0 * 7, b.z0 * 3 + s, i), isL = lob && (n < 3 || i === (n >> 1)); g.st(ST.PLAIN, 0, .7).c(b.t[0] * .62, b.t[1] * .6, b.t[2] * .58); bx(a - .01, a + .32, 0, gh - .42, -.3, .16); if (i === n - 1) bx(e - .32, e, 0, gh - .42, -.3, .16);
+    const a = i * q, e = a + q, sd = hash(b.x0 * 7, b.z0 * 3 + s, i), isL = lob && (n < 3 || i === (n >> 1)); g.st(ST.PLAIN, 0, .7).c(b.t[0] * .62, b.t[1] * .6, b.t[2] * .58); bx(i ? a - .31 : a - .01, a + .32, 0, gh - .42, -.3, .16); if (i === n - 1) bx(e - .32, e, 0, gh - .42, -.3, .16);
     if (isL) { pane(a + .3, e - .3, .06, gh - .42, -.25, ST.LOBBY, sd, [.5, .45, .35]); g.st(ST.PLAIN, 0, .3, .9).c(.5, .42, .28); bx(a + q * .3, a + q * .7, 3.1, .22, -.25, 1.9, true); const [lx, lz] = at(a + q / 2, 1.6); C.lights.push([lx, 3, lz, 13, 4.5, 3.4, 2.2]); continue; }
     const closed = sd < .15, sp = at(a + q / 2, 0), sign = mod(Math.round((Math.abs(ux) > .5 ? sp[0] : sp[1]) / 5.4) * 23 + Math.floor(hash(Math.round((Math.abs(ux) > .5 ? sp[1] : sp[0]) / 9), nx * 3 + nz * 5, 7) * 64), 64), tint = TINT[sign % 6];
-    if (closed) pane(a + .3, e - .3, .05, 3.3, -.2, ST.SHUTTER, sd * 6.6, [.34, .35, .36]); else { g.st(ST.PLAIN, 0, .6).c(...tint.map(v => v * .5)); bx(a + .3, e - .3, .04, .42, -.3, -.02); pane(a + .3, e - .3, .46, 3.35, -.18, ST.SHOP, sd, tint, [0, .4, q - .6, 3.3]); }
+    if (closed) pane(a + .3, e - .3, .05, 3.3, -.2, ST.SHUTTER, sd * 6.6, [.34, .35, .36]); else { g.st(ST.PLAIN, 0, .6).c(...tint.map(v => v * .5)); bx(a + .3, e - .3, .04, .42, -.3, -.02); pane(a + .3, e - .3, .46, 3.35, -.18, ST.SHOP, sd, tint, [0, .4, q - .6, 3.3], (+ROOM_OF[sign] * 20 + 10) / 255, Math.min(254, (q - .6) * 20) / 255); }
     g.st(ST.PLAIN, 0, .5).c(...tint.map(v => v * .35)); bx(a + .2, e - .2, 3.3, gh - 3.78, -.2, .12, true); // sign band
     const sw = Math.min(q - .7, (gh - 3.95) * 4.2), sx = a + (q - sw) / 2, u = (sign % 4) / 4, v = 1 - ((sign >> 2) + 1) / 16; pane(sx, sx + sw, 3.38, gh - .52, .135, ST.SIGN, sd < .15 ? .1 : .32 + sd * .68, [1, 1, 1], [u + .002, v + .001, u + .248, v + .0615]);
     if (!closed && hash(i, b.x0, b.z0) < .42) { const [x, z] = at(a + .25, .12), L = q - .5, d = 1.35; g.st(ST.AWNING, sd).c(...tint); g.f(x + nx * d, 2.55, z + nz * d, ux * L, 0, uz * L, -nx * d, .78, -nz * d, 0, 0, L, 1); g.f(x + nx * d, 2.3, z + nz * d, ux * L, 0, uz * L, 0, .26, 0, 0, 0, L, .2); }
@@ -209,7 +210,8 @@ function farCell(i, s) {
   const L = lots(B, false); g.st(ST.WALK).c(.5, .5, .5); g.top(B.x0, B.x1, B.z0, B.z1, .15); if (B.park) { g.st(ST.GRASS).c(.1, .2, .05); g.top(B.x0 + 4, B.x1 - 4, B.z0 - B.t.hw * 0 + 4, B.z1 - 4, .2); } const R = rng(hash(i, s, 9)); for (const b of L) building(g, b, false, C, R); return { g, C };
 }
 /** only what rises above the roofs nearby, for the skyline mesh */
-function skyCell(i, s, g) { const B = blockRect(i, s), R = rng(hash(i, s, 9)), C = mkC(); if (i === 6 && s === 8 || i === 8 && s === 0) return; for (const b of lots(B, false)) { const n = g.n, k = g.idx.length; building(g, b, false, C, R); if (b.h < 58) { g.n = n; g.idx.length = k; } } }
+/** the tall ones again for the far skyline, without their street level: that belongs to the blocks nearby */
+function skyCell(i, s, g) { const B = blockRect(i, s), R = rng(hash(i, s, 9)), C = mkC(); if (i === 6 && s === 8 || i === 8 && s === 0) return; for (const b of lots(B, false)) { const n = g.n, k = g.idx.length; building(g, b, false, C, R, true); if (b.h < 58) { g.n = n; g.idx.length = k; } } }
 function nearCell(i, s) {
   const g = new Geo(), C = mkC(), B = blockRect(i, s), a = ave(i), t = street(s), u = street(s + 1); C.gd = new Geo();
   if (i >= 0) signals(g, a, t, C);
@@ -275,11 +277,14 @@ function crownGeometry() { // limbs carry separate clouds of leaves, so light an
 export class City {
   constructor(scene, T, q, physics) {
     this.scene = scene; this.T = T; this.phys = physics; this.cells = new Map(); this.group = new THREE.Group(); scene.add(this.group); this.lightCells = [];
-    this.trees = new THREE.InstancedMesh(crownGeometry(), leafMaterial(T.leaf), 1400); this.trees.castShadow = this.trees.receiveShadow = true; this.trees.frustumCulled = false; this.trees.count = 0; scene.add(this.trees);
+    this.trees = new THREE.InstancedMesh(crownGeometry(), leafMaterial(T.leaf), 1400); this.trees.castShadow = this.trees.receiveShadow = true; this.trees.frustumCulled = false; this.trees.count = 0; this.trees.zs = 200; scene.add(this.trees);
+    { const t = this.trees, m = this.treesNear = new THREE.InstancedMesh(t.geometry, t.material, 400); m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.zs = 200; t.all = t.seen = m.all = 0; scene.add(m); counts(t, w => w === 0 ? t.seen : 0, () => t.all); counts(m, w => w === 0 ? 0 : m.all, () => 0); } // mirrors and paint only show the nearby ones
     this.water = []; const wm = this.waterMat = waterMaterial(); for (const [x, w] of [[1102, 420], [-1310, 855]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 5000).rotateX(-Math.PI / 2), wm); m.position.set(x, -3.2, 0); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); this.water.push(m); }
     this.sky = new Skyline(this, skyCell, Geo); this.setQuality(q);
   }
   setQuality(q) { this.q = q; this.mat?.dispose(); this.rmat?.dispose(); this.mat = cityMaterial(this.T, q); this.rmat = roadMaterial(this.T, q); for (const c of this.cells.values()) { if (c.far) c.far.material = this.mat; if (c.near) c.near.material = this.mat; if (c.det) c.det.material = this.mat; if (c.road) c.road.material = this.rmat; } this.sky.material(cityMaterial(this.T, q), q.far > 1200 ? 24 : 17); this.nearR = q.near; this.farR = q.far; this.dirty = true; }
+  /** draws only depth, before everything else, for the windscreen: walls and shops hidden behind others are then never shaded. Pushed back a hair so the visible surface always passes */
+  hull(m) { const o = new THREE.Mesh(m.geometry, this.deep ||= new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); o.matrixAutoUpdate = false; o.renderOrder = -1; o.layers.set(1); m.add(o); return o; }
   mesh(g, m, cast) { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; o.matrixAutoUpdate = false; this.group.add(o); return o; }
   /** sync=true builds everything in range at once (loading screen); otherwise work is time-sliced. */
   *plan(px, pz) {
@@ -290,7 +295,7 @@ export class City {
     for (const [key, c] of this.cells) if (!want.has(key)) { this.drop(c, 'near'); this.drop(c, 'det'); this.drop(c, 'far'); this.drop(c, 'road'); this.cells.delete(key); }
     for (const [d, i, s] of ids) { const c = this.cells.get(i + ',' + s); if (!c) continue;
       if (!c.road && i >= 0) { c.road = this.mesh(roadCell(i, s), this.rmat, i === 8); yield; }
-      if (d < this.nearR) { if (!c.near) { const { g, C } = nearCell(i, s); c.near = this.mesh(g.build(), this.mat, true); if (C.gd?.n) { c.det = this.mesh(C.gd.build(), this.mat, false); c.det.layers.set(1); c.det.visible = d < 150; } C.gd = null; c.C = C; c.near.position.y = 0; if (c.far) c.far.visible = false; this.dirty = true; if (i === -1 && !c.far) { const f = farCell(i, s); c.far = this.mesh(f.g.build(), this.mat, false); } if (i === -1) c.far.visible = true; yield; } }
+      if (d < this.nearR) { if (!c.near) { const { g, C } = nearCell(i, s); c.near = this.mesh(g.build(), this.mat, true); this.hull(c.near); if (C.gd?.n) { c.det = this.mesh(C.gd.build(), this.mat, false); c.det.layers.set(1); c.det.visible = d < 150; } C.gd = null; c.C = C; c.near.position.y = 0; if (c.far) c.far.visible = false; this.dirty = true; if (i === -1 && !c.far) { const f = farCell(i, s); c.far = this.mesh(f.g.build(), this.mat, false); } if (i === -1) c.far.visible = true; yield; } }
       else { if (c.near && d > this.nearR + 40) { this.drop(c, 'near'); this.drop(c, 'det'); c.C = c.Cf; this.dirty = true; } if (!c.far) { const { g, C } = farCell(i, s); c.far = this.mesh(g.build(), this.mat, true); c.Cf = C; if (!c.near) c.C = C; yield; } if (!c.near) c.far.visible = true; } }
   }
   drop(c, k) { const m = c[k]; if (!m) return; this.group.remove(m); m.geometry.dispose(); c[k] = null; if (k === 'near' && c.phys) { this.phys.dropCell(c); } }
@@ -305,7 +310,12 @@ export class City {
   sync(px, pz) { // refresh instanced trees, light candidates, colliders
     this.dirty = false; this.lastSync = px; this.lastSz = pz; let n = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Sc = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0); this.lightCells.length = 0; this.nearCells = [];
     for (const c of this.cells.values()) { if (!c.C) continue; const cx = c.i === -1 ? -880 : c.i === 9 ? 1100 : (ave(c.i).x + ave(c.i + 1).x) / 2, hx = c.i === 9 ? 220 : 120, d = Math.hypot(Math.max(0, Math.abs(px - cx) - hx), Math.max(0, Math.abs(pz - (c.s + .5) * PITCH) - 42)); if (c.det) c.det.visible = d < 150; if (c.near) { this.nearCells.push(c); for (const t of c.C.trees) { if (n >= 1400) break; M.compose(P.set(t[0], t[1], t[2]), Q.setFromAxisAngle(Y, t[4]), Sc.setScalar(t[3])); this.trees.setMatrixAt(n++, M); } if (d < 130 && !c.phys) this.phys.addCell(c); else if (d > 190 && c.phys) this.phys.dropCell(c); } if (d < 240) this.lightCells.push(c); }
-    this.trees.count = n; this.trees.instanceMatrix.needsUpdate = true;
+    const t = this.trees, m = this.treesNear; t.count = t.all = t.seen = n; t.instanceMatrix.needsUpdate = true; let k = 0; const A = t.instanceMatrix.array; for (let i = 0; i < n && k < 400; i++) if (Math.hypot(A[i * 16 + 12] - px, A[i * 16 + 14] - pz) < 85) { m.instanceMatrix.array.set(A.subarray(i * 16, i * 16 + 16), k * 16); k++; } m.count = m.all = k; m.instanceMatrix.needsUpdate = true;
+  }
+  /** before a picture: trees in sight, and how far away each block is, so that near ones are drawn first and hide the others */
+  aim(px, pz, sees) {
+    const t = this.trees; t.seen = front(t, t.all, [], sees, 9, 3);
+    for (const c of this.cells.values()) { const cx = c.i === -1 ? -880 : c.i === 9 ? 1100 : (ave(c.i).x + ave(c.i + 1).x) / 2, hx = c.i === 9 ? 220 : c.i === -1 ? 30 : (ave(c.i + 1).x - ave(c.i).x) / 2, d = 10 + Math.hypot(Math.max(0, Math.abs(px - cx) - hx), Math.max(0, Math.abs(pz - (c.s + .5) * PITCH) - 42)); if (c.near) c.near.zs = d; if (c.det) c.det.zs = d + .5; if (c.far) c.far.zs = d; if (c.road) c.road.zs = 3000 + d; }
   }
   /** push static lights, nearest cells first */
   lights(grid, px, pz, fx, fz, night, time) {

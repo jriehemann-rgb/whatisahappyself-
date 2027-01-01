@@ -161,7 +161,7 @@ export class CabModel {
         p.setXYZ(i, o[0] + n.x * h, o[1] + n.y * h, o[2] + n.z * h); const mx = m[i * 3] * c + m[i * 3 + 1] * s, my = m[i * 3 + 1] * c - m[i * 3] * s; q.set(0, 0, 0).addScaledVector(d1, mx).addScaledVector(d2, my).addScaledVector(n, m[i * 3 + 2]); N.setXYZ(i, q.x, q.y, q.z); } p.needsUpdate = N.needsUpdate = true; }
   }
   /** every mirror in view is redrawn with every picture; on a weak machine they take turns */
-  renderMirror(r, scene, size, cam, turns) {
+  renderMirror(r, scene, size, cam, turns, before) {
     if (this.rt.width !== size * 4) this.rt.setSize(size * 4, size); FM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(FM); let see = [0, 1, 2].filter(k => FR.intersectsObject(this.mm[k])); this.mk++; if (turns && see.length) see = [see[this.mk % see.length]];
-    for (const k of see) { const m = this.mc[k]; m.c.position.copy(m.p).applyMatrix4(this.root.matrixWorld); m.c.quaternion.copy(this.root.quaternion).multiply(m.q); m.c.updateMatrixWorld(); const x = [0, 2, 3][k] * size, w = k ? size : size * 2; this.rt.viewport.set(x, 0, w, size); this.rt.scissor.set(x, 0, w, size); this.rt.scissorTest = true; r.setRenderTarget(this.rt); r.clear(); r.render(scene, m.c); } r.setRenderTarget(null); }
+    for (const k of see) { const m = this.mc[k]; m.c.position.copy(m.p).applyMatrix4(this.root.matrixWorld); m.c.quaternion.copy(this.root.quaternion).multiply(m.q); m.c.updateMatrixWorld(); before(m.c); const x = [0, 2, 3][k] * size, w = k ? size : size * 2; this.rt.viewport.set(x, 0, w, size); this.rt.scissor.set(x, 0, w, size); this.rt.scissorTest = true; r.setRenderTarget(this.rt); r.clear(); r.render(scene, m.c); } r.setRenderTarget(null); }
 }

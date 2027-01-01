@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Geo } from './city.js';
 import { patch, BEADS, beadN, PANELS, wetCoat } from './gfx.js';
 import { streetLabels } from './textures.js';
-import { simplify, counts } from './lod.js';
+import { simplify, counts, front } from './lod.js';
 
 const P = { PAINT: 0, GLASS: 1, BLACK: 2, CHROME: 3, HEAD: 4, TAIL: 5, WHEEL: 6, COL: 7, SIGN: 8, BLINKL: 9, BLINKR: 10, RIM: 11, LED: 12, SKIN: 13, LETTER: 17, IN: 18, MAN: 19 };
 const lerp = (a, b, t) => a + (b - a) * t, pts = (K, z) => { if (z <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (z <= K[i][0]) { const t = (z - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), s = K[i][2] ? t * t * (3 - 2 * t) : t; return lerp(K[i - 1][1], K[i][1], s); } return K[K.length - 1][1]; };
@@ -86,17 +86,19 @@ export class VehicleView {
     const gl = this.glass = new THREE.MeshStandardMaterial({ color: 0x030404, roughness: .03, transparent: true, side: THREE.FrontSide, depthWrite: false }); patch(gl, { key: 'trafglass', dyn: true, nofog: true, vpars: 'varying vec3 vO,vNo;', vBegin: 'vO=position; vNo=normal;', fpars: BEADS + 'varying vec3 vO,vNo;', normal: beadN('vO', 'vNo'), post: 'float fz=pow(1.-abs(dot(normal,normalize(vViewPosition))),4.),al=mix(.16,.62,fz); vec3 gc=reflectedLight.indirectSpecular*.9+reflectedLight.directSpecular*.6; float fa=1.-exp(-pow(length(vWPos-cameraPosition)*uFogD,1.25)); outgoingLight=mix(gc/max(al,.05),uFogCol,fa); diffuseColor.a=al;' });
     // every type: [fine < 20 m, medium < 60 m, coarse beyond] for the windscreen, plus the medium shape of everything near for mirrors, paint and the near shadow
     this.v = {}; this.eye = new THREE.Vector3(); const set = (k, s, g0, g1, cap, fine) => { const g2 = simplify(pick(g1, t => t < 18), k === 'bus' || k === 'truck' ? .22 : .15), solid = pick(g1, t => t < 18), open = k === 'bus' || k === 'moto', body = t => t !== 1, pane = t => t === 1, L = [this.inst(scene, open ? g0 : pick(g0, body), m, fine), this.inst(scene, open ? share(g1) : pick(g1, body), m, cap), this.inst(scene, g2, m, cap), this.inst(scene, solid, m, 60)];
-      if (!open) for (const [g, n] of [[g0, fine], [g1, cap]]) { const o = this.inst(scene, pick(g, pane), gl, n); o.me.castShadow = false; o.me.renderOrder = 19; o.glass = 1; L.push(o); } L.forEach((o, i) => o.glass ? counts(o.me, w => w === 0 ? o.n : 0, () => 0) : counts(o.me, i < 3 ? w => w === 0 || (w === 1 && i === 2) ? o.n : 0 : w => w === 0 ? 0 : o.n, i === 0 ? () => 0 : i === 3 ? far => far ? 0 : o.n : far => far ? o.n : 0)); this.v[k] = { s, l: L }; };
+      if (!open) for (const [g, n] of [[g0, fine], [g1, cap]]) { const o = this.inst(scene, pick(g, pane), gl, n); o.me.castShadow = false; o.me.renderOrder = 19; o.glass = 1; L.push(o); } L.forEach((o, i) => o.glass ? counts(o.me, w => w === 0 ? o.f : 0, () => 0) : counts(o.me, i < 3 ? w => w === 0 ? o.f : w === 1 && i === 2 ? o.f : 0 : w => w === 0 ? 0 : o.f, i === 0 ? () => 0 : i === 3 ? far => far ? 0 : o.n : far => far ? o.n : 0)); this.v[k] = { s, l: L }; };
     const share = g => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) if (!g.attributes[k].isInstancedBufferAttribute) o.setAttribute(k, g.attributes[k]); o.setIndex(g.index); return o; };
     for (const k of ['sedan', 'taxi', 'police']) set(k, OLD, sedanGeo(R.sedan, 0, k === 'taxi'), sedanGeo(R.sedan, 1, k === 'taxi'), k === 'police' ? 8 : cap, k === 'police' ? 8 : 40);
     { const g = new Geo(); g.st(2, 0, .5).c(.05, .05, .05); g.box(0, 1.635, .30, 1.06, .03, .20); g.st(16, 0, .2).c(.5, .5, .5); for (const q of [-1, 1]) g.box(q * .36, 1.70, .30, .34, .11, .19); g.st(4, 0, .2).c(.5, .5, .5); g.st(2, 0, .2, .9).c(.3, .3, .3); g.tube(0, 1.70, .20, 0, 1.70, .36, .065, .035, 12, true); const o = this.inst(scene, g.build(), m, 8); this.v.bar = { s: OLD, l: [o] }; }
     for (const k of TYPES) { if (this.v[k]) continue; const { g, s } = build(k, R.man = R.man || sedanGeo(R.sedan, 1, false)); set(k, s, g, share(g), cap, 30); }
   }
-  inst(scene, g, m, cap) { const me = new THREE.InstancedMesh(g, m, cap); me.castShadow = me.receiveShadow = true; me.frustumCulled = false; const c = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3), st = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('iCol', c); g.setAttribute('iSt', st); me.count = 0; scene.add(me); return { me, c, st, n: 0, cap }; }
+  inst(scene, g, m, cap) { const me = new THREE.InstancedMesh(g, m, cap); me.castShadow = me.receiveShadow = true; me.frustumCulled = false; const c = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3), st = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('iCol', c); g.setAttribute('iSt', st); me.count = 0; me.zs = 8; scene.add(me); return { me, c, st, n: 0, f: 0, cap }; }
   spec(k) { return this.v[k].s; }
   begin() { for (const k in this.v) for (const o of this.v[k].l) o.n = 0; }
   add(k, M, col, brake, lights, blink, rot, siren) { if (k === 'police') { this.add('bar', M, col, 0, lights, siren ? 3 : 0, 0); rot += 62.8318; } else if (k === 'bus') rot += 188.4956; const q = this.v[k].l, e = M.elements, d = (e[12] - this.eye.x) ** 2 + (e[14] - this.eye.z) ** 2, put = v => { if (v.n >= v.cap) return false; const i = v.n++; v.me.setMatrixAt(i, M); v.c.setXYZ(i, ...col); v.st.setXYZW(i, brake, lights, blink, rot); return true; }; if (q.length < 2) return void put(q[0]);
     const j = d < 400 && q[0].n < q[0].cap ? 0 : d < 3600 ? 1 : 2; put(q[j]); if (j < 2 && q[4]) put(q[4 + j]); if (d < 6400) put(q[3]); }
-  end() { for (const k in this.v) for (const v of this.v[k].l) { v.me.visible = v.n > 0; v.me.count = v.n; v.me.instanceMatrix.needsUpdate = v.c.needsUpdate = v.st.needsUpdate = true; } }
+  end() { for (const k in this.v) for (const v of this.v[k].l) { v.me.visible = v.n > 0; v.me.count = v.f = v.n; v.me.instanceMatrix.needsUpdate = v.c.needsUpdate = v.st.needsUpdate = true; } }
+  /** only the cars that the next picture can show are sent to be drawn */
+  cull(sees) { for (const k in this.v) { const L = this.v[k].l, r = k === 'bus' || k === 'truck' ? 7.5 : 3.6; if (L.length > 1) L.forEach(v => { v.f = v.n && front(v.me, v.n, [v.c, v.st], sees, r); }); } }
 }
 void streetLabels;

@@ -17,6 +17,7 @@ import { Game } from './game.js';
 import { Marquee } from './marquee.js';
 import { loadReal, Dress } from './real.js';
 import { UI } from './ui.js';
+import { aim, nearFirst } from './lod.js';
 import { PRESETS, S, save, detect } from './settings.js';
 import { ave, street, CYCLE, mod, ground, nearStreet, nearAve } from './layout.js';
 import { where, instruction } from './nav.js';
@@ -56,7 +57,7 @@ async function start(k) { shift = k; audio.start(S.volume); if (!radio.c) { radi
 async function restart() { if (!shift || state === 'busy') return; await start(shift); }
 async function menu(first) { state = 'busy'; if (!first) await fade(true); ui.hud(false); game.clear(); audio.pause(true); const a = game.lane(...TITLE); pl.place(a.x, a.z, a.yaw); pl.frozen = true; rainyNight(); car.roof(1); marquee.show(a.x, a.z, a.yaw); assist(); if (!first) await travel(a.x, a.z); state = 'menu'; menuT = 0; last = 0; document.exitFullscreen && document.fullscreenElement && document.exitFullscreen().catch(() => {}); ui.main(); if (!first) marquee.t = 0; await fade(false); }
 function setQ(n) { qName = n; eco = 0; q = { ...PRESETS[n] }; post.scale = q.scale; post.setQuality(q); sky.setQuality(q, n); city.setQuality(q); U.uMaxL.value = q.maxL; U.uInterior.value = q.interior; traf.level = q.traffic; peds.level = q.peds; fx.rainK = n === 'low' ? .4 : n === 'medium' ? .7 : 1; cubeRT?.dispose(); cubeRT = null; if (q.cube) { cubeRT = new THREE.WebGLCubeRenderTarget(q.cube, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); cubeCam = new THREE.CubeCamera(.6, 900, cubeRT); cubeFace = -6; } if (r.domElement.width && Math.abs(r.domElement.width - Math.round(innerWidth * ratio())) > 1) size(); }
-function apply(k) { if (k === 'quality') { autoQ = null; setQ(S.quality === 'auto' ? detect(r.getContext()) : S.quality); } if (k === 'volume') audio.set(state === 'drive' ? S.volume : 0), audio.vol = S.volume; if (k === 'dynres' && !S.dynres && (eco || post.scale !== q.scale)) setQ(qName); assist(); }
+function apply(k) { if (k === 'quality') { autoQ = null; Object.assign(gov, { mark: null, vain: 0, hold: 0, rest: 45, up: 9, since: 99 }); setQ(S.quality === 'auto' ? detect(r.getContext()) : S.quality); } if (k === 'volume') audio.set(state === 'drive' ? S.volume : 0), audio.vol = S.volume; if (k === 'dynres' && !S.dynres && (eco || post.scale !== q.scale)) setQ(qName); assist(); }
 function assist() { pl.assist = S.assist; traf.density = marquee.g.visible ? 0 : S.traffic; } // nothing drives through the title
 
 /* ---------- camera ---------- */
@@ -87,25 +88,36 @@ function tick(dt) {
   car.root.updateMatrixWorld(); car.update(pl, dt, ip, iq, { time, lights: lit, blink: sig, shake: S.shake, inside: state === 'drive' && camMode === 0 || (window.__test && camMode === 0 && shift), look: clamp(pl.steer * -1.6, -.5, .5) }); car.root.updateMatrixWorld(true); if (game.fare?.who.seat) peds.ride(game.fare.who, car.body.matrixWorld); { const f = game.fare; car.hired = f && f.ph === 'ride' ? 1 : 0; car.fare = car.hired ? game.meter() : car.fare * (shift ? 1 : 0); car.mi = car.hired ? f.dist : car.mi; } if (frames % 2 === 0) car.drawCluster(pl, S, ''); post.opts.carInv.copy(car.root.matrixWorld).invert(); post.opts.mb = S.mb; post.opts.expMul = expA = lerp(expA, 1 + tunnel * (1 - night) * 1.6, Math.min(1, dt * 1.3)); post.opts.fade = 1;
   cam.updateMatrixWorld();
 }
+/** everything that moves, sorted for the one picture about to be drawn: windscreen, a mirror or a side of the paint reflection */
+function sight(c) { const sees = aim(c); peds.cull(sees); traf.view?.cull(sees); return sees; }
 function draw(dt) {
   ruts.flush(cam.position);
+  city.aim(cam.position.x, cam.position.z, sight(cam));
   if (cubeRT && cubeFace >= 0) U.uCube.value = cubeRT.texture; else U.uCube.value = dummy.texture; post.render(scene, cam, sky, env.exposure, dt);
-  if (camMode === 0 && state !== 'menu') car.renderMirror(r, scene, q.mirror, cam, qName === 'low' || eco > 2);
-  if (cubeRT && frames % q.cubeEvery === 0) { U.uCube.value = dummy.texture; if (cubeCam.coordinateSystem !== r.coordinateSystem) { cubeCam.coordinateSystem = r.coordinateSystem; cubeCam.updateCoordinateSystem(); } cubeCam.position.copy(ip); cubeCam.position.y += 1.0; cubeCam.updateMatrixWorld(true); let n = cubeFace < 0 ? 6 : 1; while (n--) { const k = mod(cubeFace, 6); cubeRT.texture.generateMipmaps = k === 5; r.setRenderTarget(cubeRT, k); r.clear(); r.render(scene, cubeCam.children[k]); cubeFace = cubeFace < 0 ? cubeFace + 1 : (cubeFace + 1) % 6; } r.setRenderTarget(null); }
+  if (camMode === 0 && state !== 'menu') car.renderMirror(r, scene, q.mirror, cam, qName === 'low' || eco > 2, sight);
+  if (cubeRT && frames % q.cubeEvery === 0) { U.uCube.value = dummy.texture; if (cubeCam.coordinateSystem !== r.coordinateSystem) { cubeCam.coordinateSystem = r.coordinateSystem; cubeCam.updateCoordinateSystem(); } cubeCam.position.copy(ip); cubeCam.position.y += 1.0; cubeCam.updateMatrixWorld(true); let n = cubeFace < 0 ? 6 : 1; while (n--) { const k = mod(cubeFace, 6); cubeRT.texture.generateMipmaps = k === 5; sight(cubeCam.children[k]); r.setRenderTarget(cubeRT, k); r.clear(); r.render(scene, cubeCam.children[k]); cubeFace = cubeFace < 0 ? cubeFace + 1 : (cubeFace + 1) % 6; } r.setRenderTarget(null); }
   frames++;
 }
 /** too slow: first save where nobody looks (reflection rate, fog, sampling), then a little resolution, and only on "Auto" a whole level. The picture never gets visibly soft. */
 function thin() { const e = eco, Q = PRESETS[qName]; q = { ...Q, cubeEvery: Q.cubeEvery * (e > 0 ? 2 : 1), vol: e > 0 ? Math.ceil(Q.vol * .6) : Q.vol, dof: e > 0 ? Math.ceil(Q.dof * .6) : Q.dof, ssrSteps: e > 1 ? Math.min(Q.ssrSteps, 26) : Q.ssrSteps, ssr: e > 1 ? Math.min(Q.ssr, .5) : Q.ssr, ao: e > 1 ? Math.min(Q.ao, 8) : Q.ao, msaa: e > 2 ? Math.min(Q.msaa, 2) : Q.msaa }; sky.farEvery = (q.shadow >= 2048 ? 6 : 14) * (e > 0 ? 2 : 1); post.setQuality(q); }
-const floorOf = () => S.quality === 'auto' ? .82 : .88;
-function adapt(raw) { if (state !== 'drive' || raw > .5 || window.__test) return; fps = lerp(fps, 1 / raw, .04); if (fps < 50) { lowT += raw; hiT = 0; } else { lowT = 0; hiT = fps > 57 ? hiT + raw : 0; } if (!S.dynres) return;
-  if (lowT > 2.5) { lowT = 0; const min = q.scale * floorOf(); if (eco < 3) { eco++; thin(); } else if (post.scale > min + .005) { post.scale = Math.max(min, post.scale - .06); post.build(); } else if (S.quality === 'auto') { const L = ['low', 'medium', 'high', 'ultra'], i = L.indexOf(qName); if (i > 0) { autoQ = L[i - 1]; setQ(autoQ); } } }
-  else if (hiT > 9 && post.scale < q.scale) { hiT = 0; post.scale = Math.min(q.scale, post.scale + .06); post.build(); } }
+const floorOf = () => qName === 'cinema' ? .6 : .8;
+/** aims for 60 pictures a second. If saving brings nothing (a slow screen, a busy processor), the picture goes back to where it was and is left alone for a while */
+const gov = { mark: null, vain: 0, hold: 0, rest: 45, up: 9, since: 99 };
+function adapt(raw) {
+  if (state !== 'drive' || raw > .5 || window.__test) return; fps = lerp(fps, 1 / raw, .04); gov.hold -= raw; gov.since += raw;
+  if (fps < 56) { lowT += raw; hiT = 0; } else { lowT = 0; gov.vain = 0; gov.mark = null; hiT = fps > 58 ? hiT + raw : 0; } if (!S.dynres) return;
+  if (lowT > 1.6 && gov.hold <= 0) {
+    lowT = 0; if (gov.since < 20) { gov.up = Math.min(120, gov.up * 2); gov.since = 99; }
+    if (!gov.mark || fps > gov.mark.fps * 1.05) { gov.mark = { fps, eco, scale: post.scale }; gov.vain = 0; } else if (++gov.vain > 4) { eco = gov.mark.eco; post.scale = gov.mark.scale; thin(); gov.mark = null; gov.vain = 0; gov.hold = gov.rest; gov.rest *= 2; return; }
+    const min = q.scale * floorOf(); if (eco < 3) { eco++; thin(); } else if (post.scale > min + .005) { post.scale = Math.max(min, post.scale * clamp(Math.sqrt(fps / 60), .82, .95)); post.build(); } else if (S.quality === 'auto') { const L = ['low', 'medium', 'high', 'ultra'], i = L.indexOf(qName); if (i > 0) { autoQ = L[i - 1]; gov.mark = null; setQ(autoQ); } }
+  } else if (hiT > gov.up && post.scale < q.scale - .001) { hiT = 0; gov.since = 0; post.scale = Math.min(q.scale, post.scale + .05); post.build(); }
+}
 function loop(t) { requestAnimationFrame(loop); ui.gamepad(Math.min(.05, (t - (loop.t || t)) / 1000)); loop.t = t; if (state === 'busy' || state === 'boot' || state === 'pause') { last = 0; return; } const raw = last ? (t - last) / 1000 : 1 / 60; last = t; const dt = Math.min(.05, Math.max(.001, raw)); adapt(raw); tick(dt); draw(dt); if (state === 'drive') ui.update(dt, game.hud(), pl, game, `${Math.round(fps)} fps · ${qName} · ${Math.round(post.scale * 100)} %`); }
 const ratio = () => { const d = devicePixelRatio || 1; return q.px ? Math.min(q.px, Math.max(1.5, d)) : Math.min(d, 1.5); };
 function size() { const w = innerWidth, h = innerHeight, pr = ratio(); r.setPixelRatio(1); r.setSize(Math.round(w * pr), Math.round(h * pr), false); cam.aspect = w / h; cam.updateProjectionMatrix(); post.size(Math.round(w * pr), Math.round(h * pr)); post.hasPrev = false; if (state === 'pause') { draw(.016); } }
 
 async function boot() {
-  const el = $('#c'); load(.02, 'Graphics'); try { r = new THREE.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch { return fail('This browser has no WebGL 2. Please turn on hardware acceleration.'); }
+  const el = $('#c'); load(.02, 'Graphics'); try { r = new THREE.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance', stencil: false }); r.setOpaqueSort(nearFirst); } catch { return fail('This browser has no WebGL 2. Please turn on hardware acceleration.'); }
   r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = true; el.addEventListener('webglcontextlost', e => { e.preventDefault(); state = 'boot'; fail('The graphics card lost its connection. Please reload the page.'); });
   if (window.__test) r.debug.onShaderError = (gl, p, v, f) => console.error('SHADERERR', gl.getShaderInfoLog(f) || gl.getShaderInfoLog(v)); else r.debug.checkShaderErrors = false;
   if (!r.getContext().getExtension('EXT_color_buffer_float')) return fail('Sorry, this graphics card is not supported.'); r.getContext().getExtension('OES_texture_float_linear');
