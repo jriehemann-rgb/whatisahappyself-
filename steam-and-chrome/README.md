@@ -14,9 +14,8 @@ Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 ö
 
 | Taste | Funktion |
 | --- | --- |
-| W A S D / Pfeile | Gas, Bremse, Lenken |
+| W A S D / Pfeile | Gas, Bremse, Lenken (Automatik, im Stand rückwärts mit S) |
 | Leertaste | Handbremse |
-| Shift / Strg (oder E / Q) | Hoch- / Runterschalten |
 | C | Kamera |
 | N | Radiosender |
 | H | Hupe |
@@ -24,7 +23,7 @@ Dann `http://localhost:8000` in Chrome, Edge, Firefox oder Safari mit WebGL 2 ö
 | R | Neustart |
 | Esc | Pause |
 
-Gamepads mit Standardbelegung funktionieren ebenfalls. Außerhalb des Vollbilds schließt Strg+W den Browser-Tab, dort besser Q zum Runterschalten.
+Gamepads mit Standardbelegung funktionieren ebenfalls.
 
 ## Aufbau
 
@@ -32,6 +31,7 @@ Gamepads mit Standardbelegung funktionieren ebenfalls. Außerhalb des Vollbilds 
 | --- | --- |
 | `js/main.js` | Start, Ablauf, Eingabe, Kamera, Hauptschleife |
 | `js/game.js`, `js/nav.js`, `js/ui.js` | Taxischicht, Navigation, Menüs und HUD |
+| `js/marquee.js` | Neonschrift auf dem Startbildschirm |
 | `js/physics.js` | Fahrphysik auf Rapier |
 | `js/cab.js`, `js/vehicles.js` | Taxi, Verkehrsfahrzeuge |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |

@@ -5,7 +5,7 @@ export const PRESETS = {
   high:   { msaa: 4, shadow: 2048, ao: 12, gi: 1, ssr: .5, ssrSteps: 26, vol: 12, mb: 8, dof: 12, ca: 1, cube: 256, cubeEvery: 1, near: 230, far: 1350, tex: 1024, maxL: 8, traffic: 1, peds: 1, interior: 1, mirror: 384, scale: 1 },
   ultra:  { msaa: 4, shadow: 4096, ao: 18, gi: 1, ssr: 1, ssrSteps: 40, vol: 20, mb: 12, dof: 20, ca: 1, cube: 512, cubeEvery: 1, near: 270, far: 1700, tex: 1024, maxL: 8, traffic: 1.2, peds: 1.3, interior: 1, mirror: 512, scale: 1 },
 };
-const DEF = { quality: 'auto', assist: 2, auto: true, units: 'kmh', volume: .8, radio: .8, station: 0, traffic: 1, mb: 1, dof: true, shake: 1, fov: 72, dynres: true, fps: false, times: {} };
+const DEF = { quality: 'auto', assist: 2, units: 'kmh', volume: .8, radio: .8, station: 0, traffic: 1, mb: 1, dof: true, shake: 1, fov: 72, dynres: true, fps: false, times: {} };
 export const S = { ...DEF };
 try { Object.assign(S, JSON.parse(localStorage.getItem('steam-chrome') || '{}')); } catch { /* private mode */ }
 export const save = () => { try { localStorage.setItem('steam-chrome', JSON.stringify(S)); } catch { /* private mode */ } };
