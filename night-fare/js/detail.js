@@ -38,7 +38,7 @@ export function roofscape(g, x0, x1, z0, z1, y, b, R, C) {
   const lit = b.h > 11 && b.h < 34 && b.av && R() < .17; if (!lit) return; // billboard on a steel frame over the avenue
   const s = b.open & 1 ? 0 : 1, X = s ? x0 + .7 : x1 - .7, n = s ? -1 : 1, W = Math.min(10, d - 1.5), H = W * .5, cz = (z0 + z1) / 2, y0 = y + 2, sd = R(); g.st(ST.RUST, 0, .6, .5).c(.05, .055, .055);
   for (let k = 0; k <= 4; k++) { const z = cz + (k / 4 - .5) * W * .94; g.tube(X - n * .15, y, z, X - n * .15, y0 + H, z, .07, .06, 5); g.tube(X - n * 2.4, y, z, X - n * .2, y0 + H * .8, z, .05, .05, 5); } g.box(X - n * .06, y0 - .2, cz, .22, H + .4, W + .4, 0, true); g.box(X + n * .5, y0 - .5, cz, 1, .05, W, 0, true);
-  g.st(ST.LED, sd); g.c0 = W / H / 4 * 255; g.c1 = H * 1.5; g.c2 = 0; g.f(X + n * .07, y0, cz + n * W / 2, 0, 0, -n * W, 0, H, 0); C.leds.push([X + n * 6, y0 - 1, cz, Math.floor(sd * 255), W * H, 20]);
+  g.st(ST.LED, sd); g.c0 = W / H / 4 * 255; g.c1 = H * 1.5; g.c2 = 0; g.f(X + n * .07, y0, cz + n * W / 2, 0, 0, -n * W, 0, H, 0); C.leds.push([X + n * 6, y0 - 1, cz, Math.round(sd * 255) + 256, W * H, 20]);
 }
 const FRUIT = [[.55, .05, .02], [.62, .30, .02], [.20, .38, .03], [.60, .48, .04], [.28, .03, .09], [.10, .20, .03]];
 /** what stands and hangs in front of a shop */

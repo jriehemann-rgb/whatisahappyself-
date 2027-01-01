@@ -2,12 +2,11 @@
 // (facades only) and, when close, a near mesh with shops, street furniture, colliders and lights.
 import * as THREE from 'three';
 import { patch, U } from './gfx.js';
-import { FACADES, SHOPS, streetLabels } from './textures.js';
+import { FACADES, SHOPS, AD_LIGHT, streetLabels } from './textures.js';
 import { ST, RF, cityMaterial, roadMaterial, waterMaterial, leafMaterial } from './citymat.js';
 import { relief, roofscape, clutter, flag, Skyline } from './detail.js';
 import { PITCH, ave, street, blockRect, district, hash, rng, mod, nearAve, nearStreet, TUN, tunnelAt, tunnelDepth, COVER, bridgeH, RIVER0, RIVER1, HUDSON } from './layout.js';
 
-const AD_COL = [[1, .12, .08], [1, .6, .3], [.4, .8, 1], [1, .1, .1], [.7, .5, 1], [1, .95, .85], [.2, .5, 1], [.95, 1, .2], [.3, .7, 1], [.5, .5, 1], [1, .35, .3], [1, .75, .15], [.6, .15, 1], [1, .3, .5], [1, .1, .12], [1, .3, .2]];
 
 /* ---------- geometry builder ---------- */
 class Geo {
@@ -157,7 +156,7 @@ function fireEscape(g, b, s, w, gh, F, nf, R) {
 }
 function ledWall(g, b, s, w, gh, near, C, R) {
   const [ox, oz, ux, uz, nx, nz] = frame(b, s); let y = gh + .8; const top = Math.min(b.h - 4, 62), r = Math.atan2(-uz, ux);
-  while (y < top) { let hh = 7 + R() * 13; if (y + hh > top) hh = top - y; if (hh < 4) break; let u = .5; const gap = R() < .12; while (u < w - 4) { let ww = Math.min(w - u - .5, hh * (.55 + R() * 2)); if (w - u - ww < 5) ww = w - u - .5; if (!gap) { const d = .35 + R() * .5, x = ox + ux * u + nx * d, z = oz + uz * u + nz * d, sd = R(); g.st(ST.PLAIN, 0, .5, .5).c(.025, .025, .03); g.box(x + ux * ww / 2 - nx * d / 2, y - .15, z + uz * ww / 2 - nz * d / 2, ww + .3, hh + .3, d - .04, r, true); g.st(ST.LED, sd); g.c0 = Math.min(255, ww / hh / 4 * 255); g.c1 = Math.max(4, hh); g.c2 = 0; g.f(x, y, z, ux * ww, 0, uz * ww, 0, hh, 0); C.leds.push([x + ux * ww / 2 + nx * 7, y + Math.min(3, hh * .3), z + uz * ww / 2 + nz * 7, Math.floor(sd * 255), ww * hh, y]); } u += ww + .5; } y += hh + .7; }
+  while (y < top) { let hh = 7 + R() * 13; if (y + hh > top) hh = top - y; if (hh < 4) break; let u = .5; const gap = R() < .12; while (u < w - 4) { let ww = Math.min(w - u - .5, hh * (.55 + R() * 2)); if (w - u - ww < 5) ww = w - u - .5; if (!gap) { const d = .35 + R() * .5, x = ox + ux * u + nx * d, z = oz + uz * u + nz * d, sd = (R(), ((C.ad ??= mod(Math.round(x * 3 + z * 5), 200)) + C.leds.length) % 255 + .1) / 255; g.st(ST.PLAIN, 0, .5, .5).c(.025, .025, .03); g.box(x + ux * ww / 2 - nx * d / 2, y - .15, z + uz * ww / 2 - nz * d / 2, ww + .3, hh + .3, d - .04, r, true); g.st(ST.LED, sd); g.c0 = Math.min(255, ww / hh / 4 * 255); g.c1 = Math.max(4, hh); g.c2 = 0; g.f(x, y, z, ux * ww, 0, uz * ww, 0, hh, 0); C.leds.push([x + ux * ww / 2 + nx * 7, y + Math.min(3, hh * .3), z + uz * ww / 2 + nz * 7, Math.round(sd * 255) + (ww / hh > 1.5 ? 256 : 0), ww * hh, y]); } u += ww + .5; } y += hh + .7; }
 }
 
 /* ---------- street furniture ---------- */
@@ -313,6 +312,6 @@ export class City {
     const L = []; const near = (x, z, r) => { const dx = x - px, dz = z - pz, d2 = dx * dx + dz * dz; if (d2 > 245 * 245) return; if (d2 > 1600 && dx * fx + dz * fz < -45) return; L.push([d2, r]); };
     for (const c of this.lightCells) { const C = c.C; if (C.tl) for (const l of C.tl) near(l[0], l[2], l); if (night > .05) { for (const l of C.lights) near(l[0], l[2], l); } for (const l of C.leds) near(l[0], l[2], l); }
     L.sort((a, b) => a[0] - b[0]); let k = 0;
-    for (const [d2, l] of L) { if (k++ > 430) break; if (l.length === 6) { const tt = time / 8 + l[3] / 255 * 7, id = Math.floor(tt), q = AD_COL[mod(l[3] * 5 + id * 3, 16)], p = Math.min(26, l[4] * .13) * (.25 + .75 * night); if (l[5] < 30) grid.add(l[0], l[1], l[2], 27, q[0] * p, q[1] * p, q[2] * p); } else { const t = l[1] < -.5 ? 1 : night, m = l[7] ? 1 : .8; if (l[7]) grid.add(l[0], l[1], l[2], l[3], l[4] * t, l[5] * t, l[6] * t, 0, -1, 0, .12, .75); else grid.add(l[0], l[1], l[2], l[3], l[4] * t * m, l[5] * t * m, l[6] * t * m); } }
+    for (const [d2, l] of L) { if (k++ > 430) break; if (l.length === 6) { const sq = l[3] & 255, id = Math.floor(time / 8 + sq * .377 % 1), q = AD_LIGHT[mod(sq * 11 + id * 3, l[3] > 255 ? 16 : 32)], p = Math.min(26, l[4] * .13) * (.25 + .75 * night); if (l[5] < 30) grid.add(l[0], l[1], l[2], 27, q[0] * p, q[1] * p, q[2] * p); } else { const t = l[1] < -.5 ? 1 : night, m = l[7] ? 1 : .8; if (l[7]) grid.add(l[0], l[1], l[2], l[3], l[4] * t, l[5] * t, l[6] * t, 0, -1, 0, .12, .75); else grid.add(l[0], l[1], l[2], l[3], l[4] * t * m, l[5] * t * m, l[6] * t * m); } }
   }
 }
