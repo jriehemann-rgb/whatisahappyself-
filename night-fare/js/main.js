@@ -89,7 +89,7 @@ function tick(dt) {
 function draw(dt) {
   ruts.flush(cam.position);
   if (cubeRT && cubeFace >= 0) U.uCube.value = cubeRT.texture; else U.uCube.value = dummy.texture; post.render(scene, cam, sky, env.exposure, dt);
-  if (camMode === 0 && state !== 'menu' && frames % (qName === 'low' ? 3 : 2) === 0) car.renderMirror(r, scene, q.mirror);
+  if (camMode === 0 && state !== 'menu') car.renderMirror(r, scene, q.mirror, cam, qName === 'low' || post.scale < q.scale);
   if (cubeRT && frames % q.cubeEvery === 0) { U.uCube.value = dummy.texture; if (cubeCam.coordinateSystem !== r.coordinateSystem) { cubeCam.coordinateSystem = r.coordinateSystem; cubeCam.updateCoordinateSystem(); } cubeCam.position.copy(ip); cubeCam.position.y += 1.0; cubeCam.updateMatrixWorld(true); let n = cubeFace < 0 ? 6 : 1; while (n--) { const k = mod(cubeFace, 6); cubeRT.texture.generateMipmaps = k === 5; r.setRenderTarget(cubeRT, k); r.clear(); r.render(scene, cubeCam.children[k]); cubeFace = cubeFace < 0 ? cubeFace + 1 : (cubeFace + 1) % 6; } r.setRenderTarget(null); }
   frames++;
 }
