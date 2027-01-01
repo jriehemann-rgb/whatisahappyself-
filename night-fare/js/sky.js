@@ -89,12 +89,12 @@ export class Sky {
     // overcast: the whole dome turns into one soft grey light
     const day = 1 - night, lum = q => q.r * .25 + q.g * .6 + q.b * .15, grey = (q, g, m = 1) => { const l = lum(q) * m; return q.clone().lerp(C(l * .97, l, l * 1.05), g); };
     const slow = .94 + .06 * Math.sin(this.frame * .0021) * Math.sin(this.frame * .00083 + 1.3); // passing thin cloud
-    const dim = 1 - env.storm * .55 * day, glow = C(.0270, .0205, .0188).multiplyScalar(night * (.55 + .45 * Math.min(1, env.haze / 2)));
+    const dim = 1 - env.storm * .55 * day, glow = C(.0165, .0138, .0146).multiplyScalar(night * (.55 + .45 * Math.min(1, env.haze / 2)));
     const low = day * ss(.42, .10, e); this.tone = low * .62; // streets in the shade of a low sun are lit by half the sky at once: nearly neutral, not violet
     const fogA = grey(H.off.clone().lerp(H.side, .5), Math.max(o * .9, low * .45), lerp(1, .42, o)).multiplyScalar(dim * lerp(.62, 1, o)).add(glow), fogS = grey(H.to, o * .95, lerp(1, .36, o)).multiplyScalar(dim * lerp(lerp(.55, .36, low), 1, o)).add(glow);
     U.uFogCol.value.copy(fogA).add(C(.004, .004, .007).multiplyScalar(night)); U.uFogSun.value.copy(fogS).add(C(.004, .004, .007).multiplyScalar(night));
-    U.uFogD.value = lerp(.00016, .00046, Math.min(1, env.haze / 3)) + env.rain * .0015 + env.storm * .0004 + night * .0003; su.uFogB.value.copy(U.uFogCol.value).multiplyScalar(lerp(.55, .8, o));
-    su.uGlow.value.copy(C(.046, .034, .031)).multiplyScalar(night * (.45 + .35 * Math.min(1.6, env.haze / 2))); su.uNightK.value = night; su.uStars.value = night * (1 - o) * 1.1; su.uDisc.value.copy(H.sun).multiplyScalar(ss(-.03, 0, e) * (1 - o * .9) * 3.2);
+    U.uFogD.value = lerp(.00016, .00046, Math.min(1, env.haze / 3)) + env.rain * .0011 + env.storm * .0004 + night * .0003; su.uFogB.value.copy(U.uFogCol.value).multiplyScalar(lerp(.55, .8, o));
+    su.uGlow.value.copy(C(.029, .0235, .0245)).multiplyScalar(night * (.45 + .35 * Math.min(1.6, env.haze / 2))); su.uNightK.value = night; su.uStars.value = night * (1 - o) * 1.1; su.uDisc.value.copy(H.sun).multiplyScalar(ss(-.03, 0, e) * (1 - o * .9) * 3.2);
     const u = this.at.u; this.at.next = () => { u.uSd.value.copy(L); u.uSunC.value.copy(moon ? C(.34, .43, .70).multiplyScalar(.13) : H.high.clone().multiplyScalar(5.4 * (1 - env.storm * .55) * (1 - o * .35))); u.uAmbT.value.copy(H.zen).lerp(H.mid, .5).multiplyScalar(1.25 * (1 - env.storm * .45) * (1 - o * .30 * day)).add(C(.006, .007, .012).multiplyScalar(night)); u.uAmbB.value.copy(H.side).multiplyScalar(.55).add(H.sun.clone().multiplyScalar(.25 * (1 - o))).multiplyScalar(1 - env.storm * .5); u.uHaze.value.copy(su.uGlow.value).multiplyScalar(.75); u.uCity.value.set(.098, .070, .058).multiplyScalar(night);
       u.uL.value.set(env.base, env.top, env.cov, env.den); u.uM.value.set(env.mid, env.cir, env.storm, env.haze); u.uOff.value.set(focus.x, focus.z); u.uWind.value.copy(this.wind); u.uT.value = U.uTime.value; };
     this.wind.x += dt * (9 + env.storm * 12); this.wind.y += dt * (4 + env.storm * 5); this.at.step();

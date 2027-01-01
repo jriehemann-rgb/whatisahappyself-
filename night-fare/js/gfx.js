@@ -58,7 +58,8 @@ const DIRLIGHT = /* glsl */`
 }
 #endif
 #if defined( RE_Direct ) && !defined( NO_CLUSTER )
-{ ivec2 gc=ivec2(floor((vWPos.xz-uGridO)/${GRID_S}.));
+{ vec2 gp=fract(floor(vWPos.xz*90.)*vec2(.1031,.1030)); gp+=dot(gp,gp.yx+33.33); float gj=fract((gp.x+gp.y)*gp.x); // the seam between two cells is scattered, so a light never ends in a straight line
+  ivec2 gc=ivec2(floor((vWPos.xz+(vec2(gj,fract(gj*7.31+.37))-.5)*3.6-uGridO)/${GRID_S}.));
   if(uMaxL>0&&all(greaterThanEqual(gc,ivec2(0)))&&all(lessThan(gc,ivec2(${GRID_N})))){
     vec4 ga=texelFetch(uGrid,ivec2(gc.x*2,gc.y),0),gb=texelFetch(uGrid,ivec2(gc.x*2+1,gc.y),0);
     for(int i=0;i<uMaxL;i++){
@@ -97,7 +98,7 @@ const LIGHTS_END = SC.lights_fragment_end + /* glsl */`
   #ifndef DYN
   reflectedLight.indirectSpecular*=amb;
   #endif
-  reflectedLight.indirectDiffuse+=material.diffuseColor*uBounce*smoothstep(-2.,0.,vWPos.y)*(1.+uNight*1.1*exp(-max(vWPos.y,0.)*.10)); // lamps and shopfronts light the street canyon from below
+  reflectedLight.indirectDiffuse+=material.diffuseColor*uBounce*smoothstep(-2.,0.,vWPos.y)*(1.+uNight*.75*exp(-max(vWPos.y,0.)*.10)); // lamps and shopfronts light the street canyon from below
 }`;
 
 let uid = 0;
