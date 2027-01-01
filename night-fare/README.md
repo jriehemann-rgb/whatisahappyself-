@@ -35,6 +35,7 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 | `js/real.js` | Fotografierte Oberflächen, Ladeninnenräume, Personen und Straßenobjekte laden |
 | `js/physics.js` | Fahrphysik auf Rapier: Federung, Reifen, Pfützen, Bremsen |
 | `js/driver.js` | Fahrer mit Skelett, Hände am Lenkrad |
+| `js/ruts.js` | Reifenspuren im Wasserfilm |
 | `js/cab.js`, `js/vehicles.js` | Taxi, Verkehrsfahrzeuge |
 | `js/traffic.js`, `js/peds.js` | Verkehr, Fußgänger |
 | `js/layout.js`, `js/city.js`, `js/citymat.js`, `js/textures.js` | Straßennetz, Stadt, Materialien |

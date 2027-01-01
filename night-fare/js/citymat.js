@@ -2,6 +2,7 @@
 // LED walls, signals, lamps ...) plus the road and water materials.
 import * as THREE from 'three';
 import { patch, U } from './gfx.js';
+import { RUT } from './ruts.js';
 import { FACADES } from './textures.js';
 import { PHOTO, FPH, MEAN, ROOM0 } from './real.js';
 
@@ -95,8 +96,8 @@ export function roadMaterial(T, q) {
   return patch(m, {
     key: 'road', dyn: q.cube > 0,
     vpars: 'attribute vec4 aR; flat varying vec4 vS; attribute vec4 aS; varying vec4 vR; varying vec3 vWN;', vBegin: 'vR=aR; vS=aS; vWN=normal;',
-    uniforms: { uAs: { value: T.asphalt }, ...T.ph },
-    fpars: PHOTO + /* glsl */`varying vec4 vR; flat varying vec4 vS; varying vec3 vWN; uniform sampler2D uAs; float rR,rWet,rPd; vec3 rN;
+    uniforms: { uAs: { value: T.asphalt }, ...T.ph, ...RUT },
+    fpars: PHOTO + /* glsl */`uniform sampler2D uRt; uniform vec3 uRo; varying vec4 vR; flat varying vec4 vS; varying vec3 vWN; uniform sampler2D uAs; float rR,rWet,rPd; vec3 rN;
     float aa(float d,float w,float f){return clamp((w+f*.5-d)/max(f,1e-4),0.,1.)*min(1.,w*2./max(f,1e-4)*1.2);}
     vec2 ripple(vec2 p,float t){ vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(2.6+float(i)*1.7)+float(i)*7.; vec2 c=floor(q); vec3 h=h23(c); vec2 d=fract(q)-.5-(h.xy-.5)*.5; float r=length(d),k=fract(t*1.5+h.z),w=sin((r-k*.5)*48.)*smoothstep(.09,.0,abs(r-k*.5))*(1.-k); s+=d/max(r,.01)*w; } return s; }`,
     map: /* glsl */`
@@ -125,8 +126,9 @@ export function roadMaterial(T, q) {
       c=mix(c,yel,Y*mix(.35,.95,pw)); }
     if((fl&256)!=0){ float h1=abs(fract((o+v)/2.4)-.5)*2.4,h2=abs(fract((o-v)/2.4)-.5)*2.4; vec2 b=vec2(hw-.8-abs(o),min(v,len-v)-.8); float in_=step(0.,min(b.x,b.y)); P=max(P,max(aa(h1,.06,fo*1.4),aa(h2,.06,fo*1.4))*in_*.8); P=max(P,aa(abs(min(b.x,b.y)),.08,fo)); }
     c=mix(c,pc2*(.75+.3*a1.z),P*mix(.16,.93,pw)); rR=mix(rR,.62,P*.7);
-    float gut=cross_?0.:smoothstep(1.5,.2,hw-abs(o)); float out_=smoothstep(-1.5,-.2,vWPos.y); rWet=uWet*out_; rPd=smoothstep(.545,.60,fbm(wp*.16+4.)*.78+fbm(wp*.9)*.22+gut*.13+(cob?.03:0.)-(1.-uWet)*.25)*step(.02,rWet);
-    c*=mix(1.,.44,rWet); rR=mix(rR,mix(.34-.12*a1.w,.025,rPd),rWet); rN=normalize(mix(rN,vec3(0.,0.,1.),max(rPd,rWet*.35))); if(uRain>.02&&dist<45.){ rN.xy+=ripple(wp,uTime)*(.09+.16*rPd)*uRain*smoothstep(45.,12.,dist)*out_; rN=normalize(rN); }
+    float gut=cross_?0.:smoothstep(1.5,.2,hw-abs(o)); float out_=smoothstep(-1.5,-.2,vWPos.y); rWet=uWet*out_; float ru=0.,rg=0.; { vec2 q=(wp-uRo.xy)/uRo.z+.5; vec2 b=abs(q-.5); if(max(b.x,b.y)<.49&&rWet>.05){ float r=texture2D(uRt,q).r; ru=smoothstep(.02,.45,r)*smoothstep(.49,.40,max(b.x,b.y)); rg=ru*(1.-ru)*4.; } } rPd=smoothstep(.545,.60,fbm(wp*.16+4.)*.78+fbm(wp*.9)*.22+gut*.13+(cob?.03:0.)-(1.-uWet)*.25)*step(.02,rWet);
+    rPd*=1.-.92*ru; rPd=max(rPd,rg*.55*rWet); rWet*=1.-.42*ru; // the tyre has pressed the water aside, it stands in a bead along both edges
+    c*=mix(1.,.44,rWet); rR=mix(rR,mix(.34-.12*a1.w+.20*ru,.025,rPd),rWet); rN=normalize(mix(rN,vec3(0.,0.,1.),max(rPd,rWet*.35))); if(uRain>.02&&dist<45.){ rN.xy+=ripple(wp,uTime)*(.09+.16*rPd)*uRain*smoothstep(45.,12.,dist)*out_; rN=normalize(rN); }
     diffuseColor.rgb=c; float rF=.028+.972*pow(1.-max(dot(normalize(cameraPosition-vWPos),vWN),0.),5.);
     `,
     rough: 'roughnessFactor=rR;', normal: 'normal=normalize((viewMatrix*vec4(normalize(vWN*rN.z+vec3(1.,0.,0.)*rN.x+vec3(0.,0.,1.)*rN.y),0.)).xyz);',

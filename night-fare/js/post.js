@@ -48,7 +48,7 @@ void main(){ vec3 c=min(textureLod(tC,uv,0.).rgb,vec3(60.)); if(any(isnan(c)))c=
   if(uV>0.){ vec3 v=vec3(0.); for(int i=0;i<4;i++)v+=textureLod(tV,uv+(vec2(i&1,i>>1)*2.-1.)*uPx*2.2,0.).rgb; c+=v*.25; }
   O=vec4(max(c,0.),1.); if(any(isnan(O))||any(isinf(O)))O=vec4(0.,0.,0.,1.); }`;
 const MB = COMMON + /* glsl */`uniform mat4 uPrev,uCar; uniform float uS;
-void main(){ float z=vz(uv); vec3 w=(uCamW*vec4(vp(uv,z),1.)).xyz; vec3 k=(uCar*vec4(w,1.)).xyz; float own=step(abs(k.x),1.25)*step(abs(k.z),2.6)*step(abs(k.y),1.35); vec3 c=textureLod(tC,uv,0.).rgb; if(own>.5){O=vec4(c,1.);return;}
+void main(){ float z=vz(uv); vec3 w=(uCamW*vec4(vp(uv,z),1.)).xyz; vec3 k=(uCar*vec4(w,1.)).xyz; float own=step(abs(k.x),1.25)*step(abs(k.z),2.72)*step(.05,k.y)*step(k.y,1.78); vec3 c=textureLod(tC,uv,0.).rgb; if(own>.5){O=vec4(c,1.);return;}
   vec4 q=uPrev*vec4(w,1.); vec2 v=(uv-(q.xy/q.w*.5+.5))*uS; if(q.w<=0.)v=vec2(0.); float l=length(v); if(l>.055)v*=.055/l; if(l<.0008){O=vec4(c,1.);return;} float j=ign(gl_FragCoord.xy)-.5; vec3 s=c; float n=1.;
   for(int i=0;i<NS;i++){ vec2 p=uv+v*((float(i)+.5+j)/float(NS)-.5); float zz=vz(p); float ok=step(-z*.35,-zz)*step(-zz>2.2?0.:1.,0.); s+=min(textureLod(tC,p,0.).rgb,vec3(20.))*ok; n+=ok; } O=vec4(s/n,1.); }`;
 const DOF = COMMON + /* glsl */`uniform float uFoc,uAp,uMaxC; float coc(float z){return clamp(abs(1./-z-1./uFoc)*uAp,0.,uMaxC);}
