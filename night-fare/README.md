@@ -51,7 +51,7 @@ Gamepads mit Standardbelegung funktionieren ebenfalls.
 Was Rechenzeit spart, ohne das Bild zu verändern:
 
 - Gezeichnet wird nur, was die jeweilige Ansicht sieht (Frontscheibe, jeder Spiegel, jede Seite der Lackspiegelung einzeln). Vor dem Hauptbild läuft ein reiner Tiefendurchgang, damit verdeckte Fassaden nie berechnet werden.
-- Spiegel werden so fein gezeichnet, wie sie auf dem Bildschirm erscheinen (mit Faktor 1,5 als Reserve), nicht feiner.
+- Spiegel werden so fein gezeichnet, wie sie auf dem Bildschirm erscheinen (mit Faktor 1,2 als Reserve), nicht feiner.
 - Neue Häuserblöcke entstehen in kleinen Schritten mit einem Zeitbudget von etwa 2 ms je Bild, ein Haus nach dem anderen; die Arbeitsspeicher dafür werden wiederverwendet. Die ferne Skyline wird Stück für Stück zur Grafikkarte geschickt und dann auf einmal getauscht.
 - Lampen, die eine Fläche von hinten treffen, und Mondlicht unter der Sichtbarkeitsgrenze werden übersprungen. Rauschen kommt aus einer Tabelle statt aus Rechenschritten.
 - Die Physik rechnet in festen Schritten, das Bild läuft im Takt des Bildschirms (60, 120 Hz oder mehr).

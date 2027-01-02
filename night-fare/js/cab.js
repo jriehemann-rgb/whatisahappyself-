@@ -162,7 +162,7 @@ export class CabModel {
   }
   /** a mirror is drawn as finely as it shows on the screen (with a reserve for smooth edges), never finer: [width, height] in its part of the picture */
   fit(k, size, cam, H) {
-    const o = this.mm[k], p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, full = k ? size : size * 2, P = [0, 1, 2, 3].map(i => new V3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)), d = Math.max(.15, Math.min(...P.map(q => -q.clone().applyMatrix4(cam.matrixWorldInverse).z))), px = 1.5 * H * cam.projectionMatrix.elements[5] / 2 / d;
+    const o = this.mm[k], p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, full = k ? size : size * 2, P = [0, 1, 2, 3].map(i => new V3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)), d = Math.max(.15, Math.min(...P.map(q => -q.clone().applyMatrix4(cam.matrixWorldInverse).z))), px = 1.2 * H * cam.projectionMatrix.elements[5] / 2 / d;
     const step = (l, max) => Math.min(max, Math.ceil(l * px / 32) * 32), a = step(P[0].distanceTo(P[1]), full), b = step(P[0].distanceTo(P[2]), size), f = o.fit || (o.fit = { w: 0, h: 0, size: 0, u: [0, 1, 2, 3].map(i => uv.getX(i)) });
     if (f.size !== size || a > f.w || b > f.h || a < f.w - 64 || b < f.h - 64) { f.size = size; f.w = a; f.h = b; const lo = Math.min(...f.u); for (let i = 0; i < 4; i++) uv.setXY(i, lo + (f.u[i] > lo ? a - .5 : .5) / (size * 4), (i < 2 ? b - .5 : .5) / size); uv.needsUpdate = true; } return [f.w, f.h];
   }
