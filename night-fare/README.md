@@ -54,6 +54,9 @@ Was Rechenzeit spart, ohne das Bild zu verändern:
 - Spiegel werden so fein gezeichnet, wie sie auf dem Bildschirm erscheinen (mit Faktor 1,2 als Reserve), nicht feiner.
 - Neue Häuserblöcke entstehen in kleinen Schritten mit einem Zeitbudget von etwa 2 ms je Bild, ein Haus nach dem anderen; die Arbeitsspeicher dafür werden wiederverwendet. Die ferne Skyline wird Stück für Stück zur Grafikkarte geschickt und dann auf einmal getauscht.
 - Lampen, die eine Fläche von hinten treffen, und Mondlicht unter der Sichtbarkeitsgrenze werden übersprungen. Rauschen kommt aus einer Tabelle statt aus Rechenschritten.
+- Autos werden mit der Entfernung einfacher gezeichnet, in Spiegeln und Lackspiegelung in drei Stufen. Müllsäcke, Kartons und Hydranten außerhalb der Ansicht entfallen.
+- Die Tiefenunschärfe prüft zuerst in Blöcken von 8 × 8 Pixeln, ob dort überhaupt etwas unscharf wird, und rechnet nur dann. Das Ergebnis ist Pixel für Pixel gleich.
+- Lackspiegelung und Instrumente behalten auf Bildschirmen mit mehr als 60 Hz ihren Takt, statt mit der Bildrate teurer zu werden.
 - Die Physik rechnet in festen Schritten, das Bild läuft im Takt des Bildschirms (60, 120 Hz oder mehr).
 
 Engpass bleibt die Grafikkarte: Der größte Teil der Zeit steckt im Hauptbild, dort vor allem in Fassaden und nasser Straße.
